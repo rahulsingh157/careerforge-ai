@@ -1,17 +1,19 @@
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import type { Server } from 'node:http'
 import app from './app.js'
 import { connectDatabase, disconnectDatabase } from './config/database.js'
 import { parseEnvironment, type Environment } from './config/env.js'
 import { logger } from './config/logger.js'
+import { createShutdownHandler } from './shutdown.js'
 
 export type ServerStartupDependencies = {
   connectDatabase: (uri: string) => Promise<void>
   disconnectDatabase: () => Promise<void>
-  startHttpServer: (port: number) => Promise<void>
+  startHttpServer: (port: number) => Promise<Server>
 }
 
-function startHttpServer(port: number): Promise<void> {
+function startHttpServer(port: number): Promise<Server> {
   return new Promise((resolveServer, rejectServer) => {
     const server = app.listen(port)
     const onError = (error: Error) => {
@@ -20,7 +22,7 @@ function startHttpServer(port: number): Promise<void> {
     }
     const onListening = () => {
       server.removeListener('error', onError)
-      resolveServer()
+      resolveServer(server)
     }
 
     server.once('error', onError)
@@ -36,7 +38,7 @@ const defaultDependencies: ServerStartupDependencies = {
 
 export async function startServer(
   dependencies: ServerStartupDependencies = defaultDependencies,
-): Promise<void> {
+): Promise<Server> {
   let configuration: Readonly<Environment>
 
   try {
@@ -63,7 +65,7 @@ export async function startServer(
   try {
     await dependencies.connectDatabase(mongoUri)
     startupPhase = 'http'
-    await dependencies.startHttpServer(configuration.PORT)
+    const server = await dependencies.startHttpServer(configuration.PORT)
 
     logger.info(
       {
@@ -73,6 +75,7 @@ export async function startServer(
       },
       'CareerForge AI API started',
     )
+    return server
   } catch {
     logger.error(
       {
@@ -97,9 +100,42 @@ export async function startServer(
   }
 }
 
+function registerShutdownHandlers(server: Server): void {
+  const shutdown = createShutdownHandler({
+    closeHttpServer: () => new Promise<void>((resolveClose, rejectClose) => {
+      server.close((error) => {
+        if (error) {
+          rejectClose(new Error('HTTP server close failed'))
+          return
+        }
+
+        resolveClose()
+      })
+    }),
+    disconnectDatabase,
+    closeAllConnections: () => server.closeAllConnections(),
+    setExitCode: (code) => {
+      process.exitCode = code
+    },
+    forceExit: (code) => {
+      process.exit(code)
+    },
+    logger,
+  })
+
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT')
+  })
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM')
+  })
+}
+
 const entryPoint = process.argv[1]
 if (entryPoint && import.meta.url === pathToFileURL(resolve(entryPoint)).href) {
-  void startServer().catch(() => {
-    process.exitCode = 1
-  })
+  void startServer()
+    .then(registerShutdownHandlers)
+    .catch(() => {
+      process.exitCode = 1
+    })
 }
