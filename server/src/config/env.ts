@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 
 const environmentFile = fileURLToPath(new URL('../../.env', import.meta.url))
-dotenv.config({ path: environmentFile })
+dotenv.config({ path: environmentFile, quiet: true })
 
 const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65_535).default(5000),
