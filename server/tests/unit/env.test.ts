@@ -62,4 +62,55 @@ describe('parseEnvironment', () => {
       }).CORS_ORIGIN,
     ).toBe('https://careerforge.example.com')
   })
+
+  it.each([
+    'mongodb+srv://fictional_user:fictional%40pass@cluster.example.test/careerforge?retryWrites=true&w=majority',
+    'mongodb://fictional_user:fictional%40pass@db-a.example.test:27017/careerforge?tls=true&authSource=admin',
+    'mongodb://fictional_user:fictional%40pass@db-a.example.test:27017,db-b.example.test:27017,db-c.example.test:27017/careerforge?tls=true&replicaSet=fictional-rs&authSource=admin',
+  ])('accepts valid MongoDB URI formats and options', (uri) => {
+    expect(parseEnvironment({ MONGODB_URI: uri }).MONGODB_URI).toBe(uri)
+  })
+
+  it('requires a MongoDB URI for actual server startup configuration', () => {
+    expect(() =>
+      parseEnvironment({}, { requireMongoUri: true }),
+    ).toThrow('MONGODB_URI is required')
+  })
+
+  it('rejects invalid MongoDB URI protocols without exposing the value', () => {
+    const invalidUri = 'https://private.example.com/secret'
+
+    try {
+      parseEnvironment({ MONGODB_URI: invalidUri })
+      throw new Error('Expected invalid URI to be rejected')
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error)
+      expect((error as Error).message).toContain('MONGODB_URI')
+      expect((error as Error).message).not.toContain(invalidUri)
+    }
+  })
+
+  it.each([
+    'mongodb://db-a.example.test:27017,,db-b.example.test:27017/careerforge',
+    'mongodb://db-a.example.test:invalid/careerforge',
+    'mongodb://fictional_user:invalid%ZZ@db-a.example.test:27017/careerforge',
+  ])('rejects malformed MongoDB URI %s', (uri) => {
+    expect(() => parseEnvironment({ MONGODB_URI: uri })).toThrow(
+      'MONGODB_URI',
+    )
+  })
+
+  it.each([
+    'mongodb://fictional_user:<password>@db-a.example.test:27017/careerforge',
+    'mongodb+srv://fictional_user:your_db_password@cluster.example.test/careerforge',
+  ])('rejects unresolved MongoDB password placeholders safely', (uri) => {
+    try {
+      parseEnvironment({ MONGODB_URI: uri })
+      throw new Error('Expected unresolved password placeholder to be rejected')
+    } catch (error) {
+      expect(error).toBeInstanceOf(Error)
+      expect((error as Error).message).toContain('MONGODB_URI')
+      expect((error as Error).message).not.toContain(uri)
+    }
+  })
 })
