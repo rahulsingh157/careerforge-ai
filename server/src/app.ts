@@ -1,11 +1,21 @@
 import cors from 'cors'
 import express, { type ErrorRequestHandler } from 'express'
 import helmet from 'helmet'
+import { env } from './config/env.js'
 
 const app = express()
 
 app.use(helmet())
-app.use(cors())
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || origin === env.CORS_ORIGIN) {
+      callback(null, true)
+      return
+    }
+
+    callback(null, false)
+  },
+}))
 app.use(express.json())
 
 app.get('/api/health', (_request, response) => {
