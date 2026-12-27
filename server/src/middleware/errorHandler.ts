@@ -19,15 +19,14 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, request, respo
   let statusCode = 500
   let code = 'INTERNAL_SERVER_ERROR'
   let message = 'Internal server error'
+  let details: ErrorResponse['error']['details']
 
   if (error instanceof AppError) {
     statusCode = error.statusCode
     code = error.code
     message = error.message
-  } else if (
-    getErrorProperty(error, 'type') === 'entity.parse.failed' ||
-    getErrorProperty(error, 'status') === 400
-  ) {
+    details = error.details
+  } else if (getErrorProperty(error, 'type') === 'entity.parse.failed') {
     statusCode = 400
     code = 'MALFORMED_JSON'
     message = 'Malformed JSON request body'
@@ -38,6 +37,10 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, request, respo
     statusCode = 413
     code = 'PAYLOAD_TOO_LARGE'
     message = 'Request body exceeds the size limit'
+  } else if (getErrorProperty(error, 'status') === 400) {
+    statusCode = 400
+    code = 'BAD_REQUEST'
+    message = 'Bad request'
   }
 
   if (statusCode === 500) {
@@ -56,6 +59,7 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, request, respo
     error: {
       code,
       message,
+      ...(details ? { details } : {}),
     },
   }
 

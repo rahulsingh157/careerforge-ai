@@ -35,6 +35,26 @@ describe('HTTP error handling', () => {
     })
   })
 
+  it('does not classify unrelated status-400 errors as malformed JSON', async () => {
+    const fixture = express()
+    fixture.get('/fixture-error', (_request, _response, next) => {
+      next(Object.assign(new Error('synthetic private parser detail'), { status: 400 }))
+    })
+    fixture.use(errorHandler)
+
+    const response = await request(fixture).get('/fixture-error')
+
+    expect(response.status).toBe(400)
+    expect(response.body).toEqual({
+      success: false,
+      error: {
+        code: 'BAD_REQUEST',
+        message: 'Bad request',
+      },
+    })
+    expect(JSON.stringify(response.body)).not.toContain('synthetic private parser detail')
+  })
+
   it('returns HTTP 413 for oversized JSON', async () => {
     const response = await request(app)
       .post('/api/health')

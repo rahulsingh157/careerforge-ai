@@ -37,6 +37,8 @@ function createTestDependencies(
 }
 
 afterEach(() => {
+  vi.restoreAllMocks()
+  vi.clearAllMocks()
   vi.useRealTimers()
 })
 
@@ -138,5 +140,29 @@ describe('graceful shutdown lifecycle', () => {
     expect(dependencies.forceExit).toHaveBeenCalledWith(1)
     expect(logEntries.map((entry) => entry.event)).toContain('shutdown_timeout')
     expect(logEntries.map((entry) => entry.event)).toContain('shutdown_failed')
+  })
+
+  it('forces exit when database disconnection remains pending until the deadline', async () => {
+    vi.useFakeTimers()
+    const disconnectDatabase = vi.fn(
+      () => new Promise<void>(() => undefined),
+    )
+    const { dependencies, shutdown } = createTestDependencies({
+      disconnectDatabase,
+    })
+
+    const firstShutdown = shutdown('SIGTERM')
+    const repeatedShutdown = shutdown('SIGINT')
+
+    expect(repeatedShutdown).toBe(firstShutdown)
+    await vi.advanceTimersByTimeAsync(SHUTDOWN_TIMEOUT_MS)
+
+    await expect(firstShutdown).resolves.toBe(1)
+    expect(dependencies.closeHttpServer).toHaveBeenCalledOnce()
+    expect(disconnectDatabase).toHaveBeenCalledOnce()
+    expect(dependencies.closeAllConnections).toHaveBeenCalledOnce()
+    expect(dependencies.setExitCode).toHaveBeenCalledWith(1)
+    expect(dependencies.forceExit).toHaveBeenCalledWith(1)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
