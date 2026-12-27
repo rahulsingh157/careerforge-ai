@@ -58,3 +58,10 @@ Build the frontend separately:
 Set-Location client
 npm run build
 ```
+
+## Documentation
+
+- [API conventions](docs/api-conventions.md)
+- [Authentication architecture (approved; implementation pending)](docs/authentication-architecture.md)
+- [Authentication threat model (approved; implementation pending)](docs/authentication-threat-model.md)
+- [Backend technical debt](docs/backend-technical-debt.md)

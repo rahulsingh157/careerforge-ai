@@ -108,10 +108,59 @@ The API generates an `X-Request-ID` for each request and returns it in the
 response header for correlation with structured server logs. Clients may use
 that ID when reporting a problem; it is not an authentication credential.
 
-Future authenticated routes should use the documented bearer-token
-authentication mechanism once implemented. Authorization must be checked
-server-side for every protected resource and operation, including ownership
-checks; authentication alone does not grant access.
+The approved future authentication architecture uses server-side sessions
+stored in MongoDB and identified by an opaque signed session ID in an HttpOnly
+browser cookie. The session ID is a sensitive bearer credential: possession of
+a valid session cookie can permit authenticated access. It is distinct from a
+JWT access token. HttpOnly prevents ordinary application JavaScript from reading
+the cookie, but it does not make possession of a stolen cookie safe.
+
+This architecture is currently planned and is not implemented.
+`Set-Cookie` is the intended mechanism for delivering the session identifier.
+Session identifiers must never appear in JSON response bodies, error payloads,
+or application logs. `Set-Cookie` remains the intended delivery mechanism for
+the opaque session identifier. React application code must not read or copy the
+cookie.
+
+State-changing cookie-authenticated requests must include the synchronizer
+CSRF token in the documented header after that endpoint is implemented.
+Origin and Referer validation may supplement CSRF after deployment topology is
+verified. CORS, HttpOnly, and SameSite settings do not independently provide
+complete CSRF protection.
+
+The authenticated principal must be resolved from server session state and
+authoritative account state. It must not be accepted from request bodies,
+mutable cookie fields, or client-controlled role fields. Authorization must be
+checked server-side for every protected resource and operation, including
+ownership checks. Authentication alone does not grant access.
+
+Authentication responses use `Cache-Control: no-store`, set by the server.
+Login, registration, password-reset, and email-verification responses must avoid
+exposing account existence or internal authentication state. Password hashes,
+session IDs, recovery tokens, verification tokens, and raw database errors must
+never appear in responses or logs.
+
+The CSRF issuance response is the limited exception for a public, in-memory
+synchronizer token: `GET /api/auth/csrf` may return the intended CSRF token
+field to React. It must not return the session identifier or any sensitive
+account data.
+
+A frontend Fetch wrapper may add appropriate request cache settings, but it
+must not remove or replace server `Cache-Control: no-store` authentication
+headers.
+
+Authentication status handling is:
+
+- `401` for a missing, invalid, expired, or revoked session;
+- `403` for insufficient permission or invalid CSRF;
+- `404` to conceal a private resource where appropriate;
+- `429` for authentication abuse controls;
+- `503` for authentication infrastructure or session-store unavailability.
+
+A `503` is not equivalent to `401`.
+
+See [Authentication Architecture](authentication-architecture.md) and
+[Authentication Threat Model](authentication-threat-model.md).
 
 ## Dates and sensitive information
 
