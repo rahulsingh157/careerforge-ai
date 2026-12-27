@@ -38,18 +38,22 @@ export function SiteHeader() {
           className={`header-nav${menuOpen ? ' header-nav--open' : ''}`}
           aria-label="Main navigation"
         >
-          <Link to="/#features" onClick={closeMenu}>
-            Features
-          </Link>
-          <Link to="/#how-it-works" onClick={closeMenu}>
-            How it works
-          </Link>
-          <Link to="/login" onClick={closeMenu}>
-            Login
-          </Link>
-          <ButtonLink to="/register" size="small" onClick={closeMenu}>
-            Get started
-          </ButtonLink>
+          <div className="header-nav-center">
+            <Link to="/#features" onClick={closeMenu}>
+              Features
+            </Link>
+            <Link to="/#how-it-works" onClick={closeMenu}>
+              How it works
+            </Link>
+          </div>
+          <div className="header-nav-right">
+            <Link to="/login" onClick={closeMenu}>
+              Login
+            </Link>
+            <ButtonLink to="/register" size="small" onClick={closeMenu}>
+              Get started
+            </ButtonLink>
+          </div>
         </nav>
         <div className="header-actions">
           <button

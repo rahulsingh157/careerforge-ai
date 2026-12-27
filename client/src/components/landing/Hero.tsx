@@ -1,67 +1,73 @@
 import { motion } from 'motion/react'
-import { ArrowDown, ArrowRight, Check, FileText, ListChecks, Sparkles } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowRight,
+  BookOpen,
+  Check,
+  FileText,
+  LayoutDashboard,
+  ListChecks,
+  MessageSquareText,
+} from 'lucide-react'
 import { ButtonLink } from '../ui/Button'
 import { Container } from '../ui/Container'
 
 function DashboardPreview() {
   return (
-    <div className="dashboard-preview" aria-label="Illustrative product preview, not live">
+    <div className="dashboard-preview" aria-label="Career preparation dashboard preview">
       <div className="preview-topbar">
         <div className="preview-window-dots" aria-hidden="true">
           <span />
           <span />
           <span />
         </div>
-        <span className="preview-kicker">Illustrative preview · not a live product</span>
+        <span className="preview-kicker">Illustrative preview · not a working product</span>
       </div>
       <div className="preview-shell">
         <div className="preview-rail" aria-hidden="true">
-          <span className="preview-rail-mark" />
-          <span className="preview-rail-line" />
-          <span className="preview-rail-line" />
-          <span className="preview-rail-line" />
+          <LayoutDashboard
+            className="preview-rail-icon preview-rail-icon--active"
+            aria-hidden="true"
+            focusable="false"
+          />
+          <FileText className="preview-rail-icon" aria-hidden="true" focusable="false" />
+          <MessageSquareText className="preview-rail-icon" aria-hidden="true" focusable="false" />
+          <BookOpen className="preview-rail-icon" aria-hidden="true" focusable="false" />
         </div>
         <div className="preview-content">
           <div className="preview-title-row">
             <div>
-              <span className="preview-label">EXAMPLE WORKSPACE</span>
+              <span className="preview-label">CAREER PREPARATION</span>
               <h2>Your career overview</h2>
             </div>
-            <span className="preview-sample-tag">Illustrative</span>
           </div>
-          <p className="preview-message">An example of how preparation could come together.</p>
+          <p className="preview-message">A planned view of your preparation.</p>
           <div className="preview-grid">
-            <article className="preview-card">
-              <div className="preview-card-heading">
-                <FileText aria-hidden="true" />
-                <strong>Resume notes</strong>
-                <span className="preview-example">Example</span>
-              </div>
-              <div className="preview-line preview-line--long" />
-              <div className="preview-line preview-line--medium" />
-              <div className="preview-line preview-line--short" />
-            </article>
-            <article className="preview-card">
-              <div className="preview-card-heading">
-                <Sparkles aria-hidden="true" />
-                <strong>Role direction</strong>
-                <span className="preview-example">Example</span>
-              </div>
-              <p>Explore skills and experience relevant to a goal.</p>
-            </article>
             <article className="preview-card preview-card--wide">
               <div className="preview-card-heading">
                 <ListChecks aria-hidden="true" />
-                <strong>Preparation plan</strong>
-                <span className="preview-example">Example</span>
+                <strong>Resume checklist</strong>
               </div>
-              <div className="preview-line preview-line--accent preview-line--long" />
-              <div className="preview-line preview-line--medium" />
+              <ul className="preview-list">
+                <li>Add measurable outcomes</li>
+                <li>Tailor skills to the role</li>
+              </ul>
+            </article>
+            <article className="preview-card">
+              <div className="preview-card-heading">
+                <MessageSquareText aria-hidden="true" />
+                <strong>Interview practice</strong>
+              </div>
+              <p>Explain a project you built</p>
+            </article>
+            <article className="preview-card">
+              <div className="preview-card-heading">
+                <BookOpen aria-hidden="true" />
+                <strong>Skill development</strong>
+              </div>
+              <p>Next to learn: REST API testing</p>
             </article>
           </div>
-          <p className="preview-sample-caption">
-            Sample interface only. No account data or working tools are shown.
-          </p>
         </div>
       </div>
     </div>
