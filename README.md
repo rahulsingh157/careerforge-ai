@@ -17,6 +17,22 @@ Configure the backend environment from the canonical server template:
 Copy-Item server\.env.example server\.env
 ```
 
+`SESSION_SECRET` is mandatory before starting the API. Generate a
+cryptographically random 64-character hexadecimal secret locally:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Copy the generated value into `SESSION_SECRET` in `server\.env`. Never commit,
+publish, or share it, and use a different secret for each environment.
+`SESSION_IDLE_TIMEOUT_MINUTES` defaults to 30, and
+`SESSION_ABSOLUTE_TIMEOUT_HOURS` defaults to 12. The idle timeout must be
+shorter than the absolute timeout.
+
+Authentication configuration is implemented; authentication endpoints and
+session handling remain under development.
+
 The template uses a local MongoDB URI at `127.0.0.1`. Start a local MongoDB
 instance before running the API, or replace `MONGODB_URI` in `server\.env`
 with your MongoDB Atlas connection URI. Use your own credentials and do not

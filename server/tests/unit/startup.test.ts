@@ -62,4 +62,22 @@ describe('server startup', () => {
     expect(startupOrder).toEqual(['database', 'http'])
     expect(startedServer).toBe(httpServer)
   })
+
+  it('rejects invalid authentication before connecting or starting HTTP', async () => {
+    vi.stubEnv('SESSION_SECRET', 'invalid-synthetic-secret')
+    vi.stubEnv('MONGODB_URI', 'mongodb://127.0.0.1:27017/careerforge')
+    const dependencies: ServerStartupDependencies = {
+      connectDatabase: vi.fn().mockResolvedValue(undefined),
+      disconnectDatabase: vi.fn().mockResolvedValue(undefined),
+      startHttpServer: vi.fn().mockResolvedValue(createServer()),
+    }
+
+    await expect(startServer(dependencies)).rejects.toThrow(
+      'Application startup failed',
+    )
+
+    expect(dependencies.connectDatabase).not.toHaveBeenCalled()
+    expect(dependencies.disconnectDatabase).not.toHaveBeenCalled()
+    expect(dependencies.startHttpServer).not.toHaveBeenCalled()
+  })
 })

@@ -3,6 +3,11 @@ import { ConnectionString } from 'mongodb-connection-string-url'
 import { isIP } from 'node:net'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
+import {
+  AuthConfigError,
+  parseAuthConfig,
+  type AuthConfig,
+} from './auth.js'
 
 const environmentFile = fileURLToPath(new URL('../../.env', import.meta.url))
 dotenv.config({ path: environmentFile, quiet: true })
@@ -173,6 +178,22 @@ export function parseEnvironment(
     throw new Error('Invalid environment configuration: MONGODB_URI is required')
   }
 
+  let auth: AuthConfig
+  try {
+    auth = parseAuthConfig({
+      NODE_ENV: parsedEnvironment.data.NODE_ENV,
+      SESSION_SECRET: input.SESSION_SECRET,
+      SESSION_IDLE_TIMEOUT_MINUTES: input.SESSION_IDLE_TIMEOUT_MINUTES,
+      SESSION_ABSOLUTE_TIMEOUT_HOURS: input.SESSION_ABSOLUTE_TIMEOUT_HOURS,
+    })
+  } catch (error) {
+    if (error instanceof AuthConfigError) {
+      throw new Error(`Invalid environment configuration: ${error.message}`)
+    }
+
+    throw new Error('Invalid environment configuration')
+  }
+
   const corsOrigin =
     parsedEnvironment.data.CORS_ORIGIN ??
     (parsedEnvironment.data.NODE_ENV === 'development' ||
@@ -184,15 +205,18 @@ export function parseEnvironment(
     throw new Error('Invalid environment configuration: CORS_ORIGIN is required')
   }
 
-  return Object.freeze({
+  const environment = {
     PORT: parsedEnvironment.data.PORT,
     NODE_ENV: parsedEnvironment.data.NODE_ENV,
     CORS_ORIGIN: corsOrigin,
     LOG_LEVEL: parsedEnvironment.data.LOG_LEVEL,
+    auth,
     ...(parsedEnvironment.data.MONGODB_URI
       ? { MONGODB_URI: parsedEnvironment.data.MONGODB_URI }
       : {}),
-  })
+  }
+
+  return Object.freeze(environment)
 }
 
 export type Environment = {
@@ -201,6 +225,7 @@ export type Environment = {
   readonly CORS_ORIGIN: string
   readonly LOG_LEVEL: 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal' | 'silent'
   readonly MONGODB_URI?: string
+  readonly auth: AuthConfig
 }
 
 export const env = parseEnvironment(process.env, { validateMongoUri: false })
