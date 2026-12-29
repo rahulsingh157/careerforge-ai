@@ -1,4 +1,5 @@
 import { useEffect, useState, type SyntheticEvent } from 'react'
+import Workspace from './Workspace'
 import './careerforge-account.css'
 
 type Page = 'register' | 'login' | 'verify-email' | 'dashboard'
@@ -66,14 +67,16 @@ export default function CareerForgeAccountPage({ page }: { page: Page }) {
     let version = 0
     function restore() {
       const request = ++version
-      setEmail('')
       setError('')
       void api('me').then(({ data }) => {
         if (!active || request !== version) return
         if (!data?.user?.email || !data.user.emailVerified) throw Error('Sign in to open your workspace.')
         setEmail(data.user.email)
       }).catch((reason: unknown) => {
-        if (active && request === version) setError(message(reason))
+        if (active && request === version) {
+          setEmail('')
+          setError(message(reason))
+        }
       })
     }
     const timer = window.setTimeout(restore, 0)
@@ -115,19 +118,18 @@ export default function CareerForgeAccountPage({ page }: { page: Page }) {
     if (page === 'verify-email') void run('verify-email', { token, password })
   }
 
+  if (dashboard && email) {
+    return <Workspace key={email} email={email} busy={busy} error={error}
+      onLogout={all => void run(all ? 'logout-all' : 'logout', {})} />
+  }
+
   return (
     <section className="cf-account" aria-labelledby="cf-title">
       <div className="cf-card">
         <span className="cf-label"><span aria-hidden="true">✦</span> CareerForge AI</span>
         <h1 id="cf-title">{verified ? 'Email verified' : sent ? 'Check your inbox' : titles[page]}</h1>
         {dashboard ? (
-          email ? <>
-            <p>Signed in as <strong>{email}</strong></p>
-            <div className="cf-actions">
-              <button disabled={busy} onClick={() => void run('logout', {})}>Sign out</button>
-              <button className="cf-quiet" disabled={busy} onClick={() => void run('logout-all', {})}>Sign out everywhere</button>
-            </div>
-          </> : error ? <a href="/login">Go to sign in</a> : <p role="status">Checking your session…</p>
+          error ? <a href="/login">Go to sign in</a> : <p role="status">Checking your session…</p>
         ) : verified ? <>
           <p>Your password is set. Sign in to open your workspace.</p>
           <a className="cf-primary" href="/login">Continue to sign in</a>

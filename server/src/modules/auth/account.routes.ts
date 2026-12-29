@@ -1,5 +1,7 @@
 import { Router, type Request, type Response, type RequestHandler } from 'express'
 import type { Store } from 'express-session'
+import { rateLimit } from 'express-rate-limit'
+import { answerInput, generateReview, reviewInput } from './localReview.js'
 import { z } from 'zod'
 import type { AuthConfig } from '../../config/auth.js'
 import type { AccountService } from './account.js'
@@ -86,6 +88,47 @@ export function createAccountRouter(
       unavailable(res)
     }
   })
+
+  const reviewLimit = rateLimit({
+    windowMs: 60_000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false,
+    ipv6Subnet: 56,
+    handler: (_req, res) => fail(res, 429, 'REVIEW_BUSY', 'Try again later'),
+  })
+  let reviewing = false
+  const handleReview = (interview: boolean): RequestHandler => async (req, res) => {
+    if (!accounts || config.environment === 'production') return unavailable(res)
+    const principal = principalOf(req)
+    if (!principal) return unauthorized(res)
+    const parsed = interview ? answerInput.safeParse(req.body) : reviewInput.safeParse(req.body)
+    if (!parsed.success) return fail(res, 400, 'INVALID_REVIEW', 'Check the text lengths')
+    if (!process.env.CAREERFORGE_GEMINI_KEY?.trim()) {
+      return fail(res, 503, 'REVIEW_DISABLED', 'Cloud review is disabled')
+    }
+    const controller = new AbortController()
+    const cancel = () => controller.abort()
+    try {
+      if (!await accounts.current(principal)) return unauthorized(res)
+      if (reviewing) return fail(res, 429, 'REVIEW_BUSY', 'Try again later')
+      if (res.destroyed) return
+      reviewing = true
+      res.once('close', cancel)
+      const timer = setTimeout(cancel, 120_000)
+      try {
+        const review = await generateReview(parsed.data, controller.signal)
+        if (res.destroyed) return
+        if (!await accounts.current(principal)) return unauthorized(res)
+        res.status(200).json({ success: true, data: review })
+      } finally {
+        clearTimeout(timer)
+        res.off('close', cancel)
+        reviewing = false
+      }
+    } catch {
+      if (!res.destroyed) fail(res, 503, 'REVIEW_UNAVAILABLE', 'Cloud review unavailable')
+    }
+  }
+  router.post('/resume-review', noStore, reviewLimit, session, lifetime, csrf, handleReview(false))
+  router.post('/interview-feedback', noStore, reviewLimit, session, lifetime, csrf, handleReview(true))
 
   function logout(all: boolean): RequestHandler {
     return async (req, res) => {

@@ -1,0 +1,83 @@
+.cf-work {
+  --paper:#fff; --ink:#15182c; --soft:#555c73; --border:#dfe2ef;
+  --accent:#5935c7; --pale:#f1edff; --base:#f6f7fb; --green:#096554; --mint:#ddf8ed;
+  background:radial-gradient(ellipse at 68% 0%, #8664eb13, transparent 60%),var(--base);
+  color:var(--ink); min-height:85vh; padding:1.5rem 5vw 5rem;
+}
+:is(.dark,[data-theme="dark"]) .cf-work {
+  --paper:#16192c; --ink:#f2f2ff; --soft:#b7bbd2; --border:#303451; --base:#0c1220;
+  --accent:#bfadff; --pale:#2a244c; --green:#84e9c4; --mint:#123a37; color-scheme:dark;
+}
+.cf-shell { max-width:1120px; margin:auto }
+.cf-who,.cf-row,.cf-intro,.cf-who span,.cf-who div { display:flex; align-items:center; gap:.85rem; flex-wrap:wrap; justify-content:space-between }
+.cf-who { padding-bottom:1.2rem; border-bottom:1px solid var(--border); font-size:.92rem; overflow-wrap:anywhere }
+.cf-who b { width:2.4rem; height:2.4rem; display:grid; place-items:center; border-radius:50%; background:var(--pale); color:var(--accent) }
+.cf-work button,.cf-work a { color:var(--accent); font-weight:650; cursor:pointer; min-height:44px; font-size:.91rem; display:inline-flex; align-items:center }
+.cf-work button:hover,.cf-work a:hover { text-decoration:underline; text-underline-offset:4px }
+.cf-work button:disabled { opacity:.55; cursor:default; text-decoration:none }
+.cf-work :focus-visible { outline:3px solid var(--accent); outline-offset:4px }
+.cf-intro { margin:clamp(2rem,4vw,3.2rem) 0 1.8rem }
+.cf-intro span { background:var(--mint); color:var(--green); font-size:.82rem; padding:.5rem .9rem; border-radius:30px; font-weight:600 }
+.cf-work small { color:var(--accent); font-size:.73rem; font-weight:750; letter-spacing:.13em }
+.cf-work h1 { font-size:clamp(2rem,4vw,3rem); line-height:1.15; margin:.5rem 0; letter-spacing:-.045em; font-weight:750 }
+.cf-work h2 { font-size:1.35rem; font-weight:700; letter-spacing:-.035em }
+.cf-work p { color:var(--soft); line-height:1.65; margin:.65rem 0 }
+.cf-columns { display:grid; grid-template-columns:minmax(0,1.28fr) minmax(0,1fr); align-items:start; gap:1.35rem }
+.cf-panel { padding:clamp(1.2rem,2.5vw,2rem); border-radius:1.35rem; background:var(--paper); border:1px solid var(--border); box-shadow:0 10px 36px #0b0e2b06 }
+.cf-panel label,.cf-panel h3 { display:block; margin:1.2rem 0 .6rem; font-size:.94rem; font-weight:650 }
+.cf-panel textarea { display:block; border:1px solid var(--border); color:var(--ink); background:var(--base); border-radius:.85rem; width:100%; padding:1rem; line-height:1.55; font-size:1rem; resize:vertical }
+.cf-panel textarea::placeholder { color:var(--soft); opacity:.9 }
+.cf-panel .cf-note { font-size:.84rem; margin:1rem 0 }
+.cf-panel .cf-go { padding:.85rem 1.3rem; color:white; background:linear-gradient(105deg,#7034db,#473ac0); border-radius:.75rem; font-size:1rem }
+.cf-empty { margin:2.8rem auto 1.5rem; border-radius:50%; background:var(--pale); color:var(--accent); width:120px; height:120px; display:grid; place-items:center; font-size:5rem }
+.cf-summary>p { text-align:center }
+.cf-meter { width:150px; margin:1.35rem auto; display:grid; place-items:center }
+.cf-meter>* { grid-area:1/1 }
+.cf-meter svg { transform:rotate(-90deg); width:100%; stroke:var(--pale); fill:none; stroke-width:10 }
+.cf-meter circle+circle { stroke:var(--accent) }
+.cf-meter strong { font-size:2rem; letter-spacing:-.04em }
+.cf-tags { display:flex; flex-wrap:wrap; gap:.5rem; font-size:.88rem; color:var(--soft) }
+.cf-tags span { background:var(--mint); color:var(--green); padding:.3rem .65rem; border-radius:.45rem; font-weight:600 }
+.cf-gaps span { background:var(--pale); color:var(--accent) }
+.cf-panel .cf-task { display:flex; align-items:flex-start; gap:.7rem; font-weight:450; color:var(--soft); cursor:pointer; line-height:1.55 }
+.cf-task input { margin-top:.15rem; width:1.12rem; height:1.12rem; flex-shrink:0; accent-color:#6739cc }
+@media(max-width:800px) {
+  .cf-columns { grid-template-columns:minmax(0,1fr) }
+  .cf-who { gap:.25rem }
+}
+
+/* Only suppress guest actions while a verified workspace is mounted. */
+body:has(.cf-work) header a:is([href="/login"],[href="/register"],[href="/login/"],[href="/register/"]) { display:none }
+.cf-work .cf-intro { margin:1.7rem 0 1.4rem }
+.cf-work .cf-import { margin:.85rem 0 .55rem }
+.cf-import label { margin:0 }
+.cf-import button { gap:.45rem; padding:0 .9rem; border-radius:.7rem; background:var(--pale) }
+.cf-file-status:not(:empty) { font-size:.88rem; line-height:1.5; color:var(--accent); margin-bottom:.75rem }
+.cf-columns > .cf-panel { align-self:stretch }
+.cf-columns > .cf-summary { display:flex; flex-direction:column; justify-content:center }
+.cf-summary .cf-empty { margin-top:auto }
+.cf-summary .cf-empty + p { margin-bottom:auto }
+@media(max-width:800px) {
+  .cf-summary .cf-empty { margin-top:1.5rem }
+}
+.cf-work .cf-preset { background:var(--pale); color:var(--accent); border-radius:.8rem; padding:.8rem; font-size:.9rem }
+.cf-review { grid-column:1/-1; overflow-wrap:anywhere }
+.cf-review .cf-note { margin-bottom:0 }
+.cf-review [role="status"]:empty { display:none }
+.cf-advice { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin-top:1.3rem }
+.cf-advice > div { background:var(--base); border:1px solid var(--border); border-radius:1rem; padding:1rem 1.25rem }
+.cf-advice h3 { color:var(--accent); margin:0 }
+.cf-advice p { white-space:pre-line; margin-bottom:0 }
+@media(max-width:800px) { .cf-advice { grid-template-columns:1fr } }
+
+.cf-interview { border-top:1px solid var(--border); margin-top:1.25rem; padding-top:1.4rem }
+.cf-interview .cf-row > h3 { font-size:1.3rem; letter-spacing:-.025em; margin:0 }
+.cf-track { display:flex; gap:.5rem; margin:1rem 0 1.5rem }
+.cf-track span { flex:1; height:5px; background:var(--line, var(--border)); border-radius:1rem }
+.cf-track span[data-done="true"] { background:var(--accent) }
+.cf-interview .cf-prompt { color:var(--ink); font-weight:600; font-size:1.08rem; margin-top:.45rem }
+.cf-interview details { margin-bottom:.8rem; border:1px solid var(--border); border-radius:.85rem; padding:1rem }
+.cf-interview summary { cursor:pointer; font-weight:650; color:var(--accent); padding:.35rem 0 }
+.cf-interview .cf-answer { white-space:pre-wrap; border-left:3px solid var(--accent); padding-left:1rem }
+.cf-interview .cf-row .cf-note { margin:.85rem 0 }
+.cf-interview textarea { margin-bottom:.8rem }
