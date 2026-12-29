@@ -1,3 +1,4 @@
+import { reportInput } from './reports.js'
 import { Router, type Request, type Response, type RequestHandler } from 'express'
 import type { Store } from 'express-session'
 import { rateLimit } from 'express-rate-limit'
@@ -88,6 +89,41 @@ export function createAccountRouter(
       unavailable(res)
     }
   })
+
+  const reportLimit = rateLimit({
+    windowMs: 60_000, limit: 60, standardHeaders: 'draft-8', legacyHeaders: false,
+    handler: (_req, res) => fail(res, 429, 'REPORT_BUSY', 'Try again later'),
+  })
+  const reports: RequestHandler = async (req, res) => {
+    if (!accounts?.reports || config.environment === 'production') return unavailable(res)
+    const principal = principalOf(req)
+    if (!principal) return unauthorized(res)
+    try {
+      if (!await accounts.current(principal)) return unauthorized(res)
+      const owner = principal.userId
+      if (req.method === 'POST') {
+        const input = reportInput.safeParse(req.body)
+        if (!input.success) return fail(res, 400, 'INVALID_REPORT', 'Check report content')
+        if (!await accounts.reports.save(owner, input.data)) {
+          return fail(res, 409, 'REPORT_LIMIT', 'Delete a report to make room')
+        }
+        res.status(201).json({ success: true })
+      } else if (req.method === 'DELETE') {
+        const id = z.uuid().safeParse(req.params.id)
+        if (!id.success || !await accounts.reports.remove(owner, id.data)) {
+          return fail(res, 404, 'REPORT_MISSING', 'Report unavailable')
+        }
+        res.status(204).end()
+      } else {
+        res.json({ success: true, data: await accounts.reports.list(owner) })
+      }
+    } catch {
+      unavailable(res)
+    }
+  }
+  router.get('/reports', noStore, reportLimit, session, lifetime, reports)
+  router.post('/reports', noStore, reportLimit, session, lifetime, csrf, reports)
+  router.delete('/reports/:id', noStore, reportLimit, session, lifetime, csrf, reports)
 
   const reviewLimit = rateLimit({
     windowMs: 60_000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false,

@@ -1,3 +1,4 @@
+import { SaveReport } from './SavedReports'
 import InterviewPractice from './InterviewPractice'
 import { useEffect, useRef, useState } from 'react'
 
@@ -81,6 +82,7 @@ export default function LocalReview({ job, resume }: { job: string; resume: stri
           encodeURIComponent(fields.map(key => labels[key] + '\n' + review[key]).join('\n\n'))}>
           Download AI review ↓
         </a>
+        <SaveReport kind="review" text={fields.map(key => labels[key] + '\n' + review[key]).join('\n\n')} />
         <InterviewPractice key={review.question} first={review.question} />
       </>}
     </section>

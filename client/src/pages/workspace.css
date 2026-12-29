@@ -81,3 +81,8 @@ body:has(.cf-work) header a:is([href="/login"],[href="/register"],[href="/login/
 .cf-interview .cf-answer { white-space:pre-wrap; border-left:3px solid var(--accent); padding-left:1rem }
 .cf-interview .cf-row .cf-note { margin:.85rem 0 }
 .cf-interview textarea { margin-bottom:.8rem }
+.cf-save { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-inline:.75rem; color:var(--soft); font-size:.88rem }
+.cf-history { margin-top:.6rem }
+.cf-history details { border-top:1px solid var(--border); padding:.8rem 0 }
+.cf-history summary { cursor:pointer; padding:.6rem 0; color:var(--accent); font-weight:600 }
+.cf-history pre { background:var(--base); white-space:pre-wrap; overflow-wrap:anywhere; padding:1rem; border-radius:.8rem; font:inherit }

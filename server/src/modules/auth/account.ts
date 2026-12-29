@@ -1,3 +1,4 @@
+import type { createReports } from './reports.js'
 import { randomBytes } from 'node:crypto'
 import { Types, type Model } from 'mongoose'
 import type { UserSchemaFields } from '../users/user.model.js'
@@ -84,4 +85,6 @@ export async function createAccountService(
   return { login, current, revokeAll }
 }
 
-export type AccountService = Awaited<ReturnType<typeof createAccountService>>
+export type AccountService = Awaited<ReturnType<typeof createAccountService>> & {
+  reports?: ReturnType<typeof createReports>
+}

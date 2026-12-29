@@ -1,4 +1,7 @@
-// Local disposable demo only. No mail credentials or persistent database.
+// Synthetic demo only. Disk storage requires an explicit flag.
+import { mkdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
 import { randomBytes, randomUUID } from 'node:crypto'
 import type { UserSchemaFields } from '../src/modules/users/user.model.js'
@@ -11,7 +14,10 @@ import {
 const origin = 'http://localhost:5173'
 const inbox = 'http://127.0.0.1:5099'
 const email = 'demo@example.com'
+const persistent = process.argv.slice(2).includes('--persistent')
+const dbPath = join(homedir(), '.careerforge-ai', 'demo-mongo')
 const replica = new MongoMemoryReplSet({
+  instanceOpts: persistent ? [{ dbPath, port: 27947 }] : [],
   binary: { version: TEST_DATABASE_MONGO_VERSION, checkMD5: true },
   replSet: { count: 1, ip: '127.0.0.1', storageEngine: 'wiredTiger', name: 'cfDemo' },
 })
@@ -34,10 +40,14 @@ async function main() {
   const secret = randomBytes(32).toString('hex')
   process.env.SESSION_SECRET = secret
   process.env.CORS_ORIGIN = origin
-  const name = 'careerforge_test_' + randomUUID().replaceAll('-', '')
+  if (persistent) {
+    stage = 'preparing the local demo directory'
+    await mkdir(dbPath, { recursive: true, mode: 0o700 })
+  }
+  const name = persistent ? 'careerforge_demo' : 'careerforge_test_' + randomUUID().replaceAll('-', '')
   stage = 'starting the cached MongoDB replica set'
   await withTestDatabaseBinaryConfiguration(false, () => replica.start())
-  stage = 'connecting to disposable MongoDB'
+  stage = 'connecting to demo MongoDB'
   const uri = replica.getUri(name)
   const prefix = /^mongodb:\/\/127\.0\.0\.1:([0-9]+)\//u.exec(uri)
   if (!prefix || uri.split('?')[0] !== prefix[0] + name) throw new Error()
@@ -59,8 +69,11 @@ async function main() {
   const { createActivationHandler } = await import('../src/modules/auth/activation.js')
   const { createAccountService } = await import('../src/modules/auth/account.js')
   const { PasswordBlocklist } = await import('../src/modules/auth/password.blocklist.js')
-  stage = 'creating disposable database indexes'
-  await connection.createCollection('demo_users')
+  const { createReports } = await import('../src/modules/auth/reports.js')
+  stage = 'creating demo database indexes'
+  if (!await db.listCollections({ name: 'demo_users' }).hasNext()) {
+    await connection.createCollection('demo_users')
+  }
   const users = connection.model<UserSchemaFields>(
     'LocalDemoUser', User.schema, 'demo_users',
   )
@@ -82,7 +95,7 @@ async function main() {
       if (address === email) await enroll(action, address)
     },
     activation: createActivationHandler(users, list, email),
-    accounts: await createAccountService(users, email, list),
+    accounts: { ...await createAccountService(users, email, list), reports: createReports(db) },
   })
   stage = 'opening inbox on 127.0.0.1 port 5099'
   await listen(createServer((req, res) => {
@@ -104,7 +117,8 @@ async function main() {
   }), 5099, '127.0.0.1')
   stage = 'opening API on localhost port 5000'
   await listen(createServer(app), 5000, 'localhost')
-  console.info('Disposable demo ready. Use only synthetic credentials.')
+  console.info(persistent ? 'Local disk demo ready. Synthetic data only.' :
+    'Disposable demo ready. Use only synthetic credentials.')
   console.info(origin + '/register  |  ' + email + '  |  Inbox ' + inbox)
   await new Promise<void>((resolve) => {
     process.once('SIGINT', () => resolve())
@@ -131,6 +145,7 @@ try {
   try {
     await connection?.destroy()
   } finally {
-    await replica.stop()
+    if (persistent) await replica.stop({ doCleanup: false, force: false })
+    else await replica.stop()
   }
 }

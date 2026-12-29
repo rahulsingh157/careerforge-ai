@@ -1,3 +1,4 @@
+import { SaveReport } from './SavedReports'
 import { useEffect, useRef, useState } from 'react'
 
 type Feedback = { observation: string; improvement: string; followUp: string }
@@ -107,6 +108,7 @@ export default function InterviewPractice({ first }: { first: string }) {
       {history.length > 0 && <div className="cf-row">
         <a href={'data:text/plain;charset=utf-8,' + encodeURIComponent(new TextDecoder().decode(new TextEncoder().encode(notes)))}
           download="careerforge-interview.txt">Download interview notes ↓</a>
+        <SaveReport kind="interview" text={notes} />
         <button disabled={busy} onClick={restart}>Start over</button>
       </div>}
     </section>

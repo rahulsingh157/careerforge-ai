@@ -1,3 +1,4 @@
+import { SavedReports, SaveReport } from './SavedReports'
 import { useRef, useState } from 'react'
 import { compareSkills } from './roleSkills'
 import LocalReview from './LocalReview'
@@ -87,6 +88,7 @@ export default function Workspace({ email, busy, error, onLogout }: Props) {
           </div>
         </div>
         {error && <p role="alert">{error}</p>}
+        <SavedReports />
         <div className="cf-intro">
           <div><small>CAREER WORKSPACE</small>
             <h1>Tailor your resume</h1>
@@ -122,7 +124,7 @@ export default function Workspace({ email, busy, error, onLogout }: Props) {
             <textarea disabled={reading} id="cf-resume" rows={8} maxLength={30000} value={resume} spellCheck={false}
               placeholder="Paste your skills, projects and experience. Leave out contact details."
               onChange={e => update(job, e.target.value)} />
-            <p className="cf-note">Text-only PDFs up to 5 MB and 10 pages. Each field accepts 30,000 characters. PDF extraction runs in your browser. Refreshing clears your work.</p>
+            <p className="cf-note">Text-only PDFs up to 5 MB and 10 pages. Each field accepts 30,000 characters. PDF extraction runs in your browser. Refreshing clears unsaved work.</p>
             <div className="cf-row">
               <button className="cf-go" disabled={reading || !ready}
                 onClick={() => setResult(compareSkills(job, resume))}>Compare skills →</button>
@@ -161,6 +163,7 @@ export default function Workspace({ email, busy, error, onLogout }: Props) {
                 {task}
               </label>)}
               <a href={'data:text/plain;charset=utf-8,' + encodeURIComponent(report)} download="careerforge-plan.txt">Download plan ↓</a>
+              <SaveReport kind="plan" text={report} />
             </section>
             <section className="cf-panel">
               <small>INTERVIEW PRACTICE · {question + 1}/3</small>
