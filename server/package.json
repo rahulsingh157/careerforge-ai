@@ -12,6 +12,7 @@
     "test:database": "vitest run --config vitest.database.config.ts",
     "test:all": "npm run test && npm run test:database",
     "database:prepare": "tsx scripts/prepareTestDatabase.ts",
+    "benchmark:argon2": "tsx scripts/benchmarkArgon2.ts",
     "test:watch": "vitest",
     "test:typecheck": "tsc -p tsconfig.test.json --noEmit"
   },

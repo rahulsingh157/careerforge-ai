@@ -71,11 +71,44 @@ Provider selection, sandbox behavior, templates, bounces, retries, and logging
 redaction block milestones 4.10 and 4.14. This is deployment and infrastructure
 work rather than a current backend defect.
 
-### Argon2id benchmark (A-06)
+### Password policy, PHC validation, and Argon2id benchmark (A-06)
 
-Argon2id memory, time, parallelism, and worker behavior remain unbenchmarked.
-Representative production-hardware benchmarks and a denial-of-service review
-block password-hashing rollout in milestone 4.5.
+The password module now implements raw-input and Unicode validation, NFC
+normalization, the 15-to-128-code-point new-password policy, and a replaceable
+local whole-password blocklist boundary. Tests use synthetic entries only.
+The Argon2id service hashes screened new passwords, normalizes login candidates
+without applying enrollment strength or blocklist rules, checks a strict PHC
+allowlist, and detects when a supported lower-cost hash needs rehashing.
+
+Production enrollment remains blocked until a production screening dataset is
+selected and its provenance, license, version, integrity, update process, and
+packaging are approved. Authentication routes and services are not integrated.
+Conditional persistence for rehashes remains deferred to authentication
+services.
+
+A controlled Windows x64 local benchmark was completed on 29 December 2026;
+the run record is in [argon2-benchmark.md](./argon2-benchmark.md). Profile D
+is provisional for development only. Production parameter selection remains
+blocked on validation using the actual deployment runtime, hardware, and
+resource limits. The local run did not record power mode or background
+workload, and its small samples do not establish production performance.
+Production validation must set an explicit CPU/memory budget and bounded
+resource admission; authentication rate limits and abuse controls remain
+required.
+
+Before verification, reject malformed or unsupported PHC values and bound
+algorithm, output length, encoded size, and cost parameters so stored cost
+fields cannot cause unbounded work. The installed library's `needsRehash()`
+does not detect algorithm-id or output-length changes, so those checks need
+explicit coverage. Transparent cost-only rehashes must use conditional writes
+to avoid replacing a concurrent password change and preserve
+`passwordChangedAt` and `authVersion`.
+
+Production dataset selection, endpoint integration, rate limiting, bounded
+verification/resource admission, deployment-representative benchmark and
+capacity validation, and conditional rehash-write race handling block
+production password rollout in milestone 4.5. Pepper implementation remains
+deferred pending a separate secret-lifecycle decision.
 
 ### Rate-limit tuning (A-07)
 

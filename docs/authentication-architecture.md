@@ -326,28 +326,117 @@ TTL indexes must not be added to permanent user-document expiration fields. TTL 
 
 The approved password implementation uses Argon2id.
 
-Before production, memory, time, and parallelism parameters must be benchmarked on representative deployment hardware. No benchmark result is claimed in this document. Hash parameters must include a change strategy for future upgrades.
+A controlled local benchmark was completed on 29 December 2026; its results are
+recorded in [argon2-benchmark.md](./argon2-benchmark.md). Profile D is the
+provisional development configuration, not production approval. Final
+production costs still require validation on representative deployment
+hardware, within an explicit resource budget and abuse-control design. Hash
+parameters must include a change strategy for future upgrades.
 
-Proposed account-password policy:
+### Phase 4.5 implementation status
 
-- 15-character minimum;
-- 128-character maximum;
-- passphrases and Unicode characters allowed;
-- no silent trimming or truncation;
-- consistent Unicode normalization policy;
-- reject NUL and other control characters only through a documented validation rule;
-- never include the password or hash in API responses or logs.
+The password module implements primitive-input validation, malformed-Unicode
+and control-character rejection, NFC normalization, the raw and normalized
+size limits, and the 15-to-128-code-point new-password policy. Its local
+blocklist boundary accepts explicit nonempty entries, normalizes them to NFC,
+and performs exact case-sensitive whole-password matching. The repository
+contains no selected production dataset; synthetic entries are test-only.
+Production password enrollment is blocked until a production dataset's
+provenance, license, version, integrity, update process, and deployment
+packaging are approved and supplied. Missing or invalid screening data fails
+closed.
 
-Password verification must compare hashes safely and should avoid observable handling differences for unknown accounts where practical.
+The password service hashes only screened new passwords with explicit
+Argon2id Profile D parameters and automatic random salts. Verification accepts
+only bounded, structurally valid PHC values from a narrow profile allowlist.
+The lower-cost compatible profile exercised by rehash tests is Argon2id with
+`memoryCost=19456`, `timeCost=2`, `parallelism=1`, `hashLength=32`, version 19,
+and an automatic 16-byte salt (benchmark Profile A). New hashes use Profile D.
+The lower-cost profile's production retirement policy remains to be decided.
+Rehash detection is implemented, but database writes are not. Authentication
+routes and service integration are not yet implemented.
 
-Breached-password screening is a future security enhancement that requires a
-privacy-preserving or offline evaluation. The approved self-managed
-authentication design must never send raw passwords or account credentials to
-third-party breached-password screening services. Future options may use
-offline breach lists or privacy-preserving provider techniques after a separate
-security and data-protection review.
+Production rollout also remains blocked on deployment-representative
+benchmarking, authentication rate limits, bounded resource admission, and
+conditional rehash writes that protect concurrent password changes.
 
-Authentication failures must remain generic. Login UI and API responses must not reveal whether an email is registered.
+### Proposed policy for new passwords
+
+- Reject raw input longer than 1024 UTF-16 code units before normalization.
+- Reject malformed Unicode and Unicode control characters.
+- Normalize valid input to NFC.
+- Require 15 to 128 Unicode code points after NFC normalization.
+- Limit the normalized UTF-8 representation to 512 bytes.
+- Preserve leading, trailing, and internal spaces. Do not trim or silently
+  truncate.
+- Permit passphrases and Unicode, and impose no arbitrary character-class
+  composition rules.
+- Support password managers, autofill, and paste in the browser UI.
+- Do not force routine password rotation. Require a password change after
+  confirmed compromise.
+
+The implementation rejects Unicode General_Category `Cc`; unit tests cover C0,
+DEL, and C1 controls. Do not reject all Unicode format or combining characters
+by assumption. Unicode data behavior remains dependent on the supported Node
+runtime and must be considered when changing that runtime.
+
+Whole-password blocklist screening is required for every newly established or
+changed password before production enrollment. Compare the entire normalized
+password, not substrings. Screening must use a local list or a separately
+reviewed privacy-preserving method; plaintext passwords must never be sent to a
+third party. The implemented local boundary does not select or bundle a
+production list.
+
+### Validation and verification boundaries
+
+New-password validation applies the current length, character, and blocklist
+policy during ownership verification, password reset, and any future password
+change. Login uses the same NFC normalization semantics as password
+establishment, then verifies the complete normalized candidate against the
+stored hash. Login must not reapply a newly strengthened enrollment minimum or
+blocklist to an existing credential, since doing so could lock out users.
+Normalization is part of the credential format: any future normalization
+change requires a compatible verification or explicit migration/reset plan.
+
+`password.policy.ts` implements raw-input checks, Unicode validation, NFC
+normalization, normalized code-point/byte limits, and new-password validation.
+`password.blocklist.ts` owns explicit screening data and whole-password
+matching; `screenNewPassword` combines the new-password policy with that
+screening boundary. Login must use normalization without invoking either the
+new-password strength check or the blocklist.
+
+`password.ts` implements the Argon2id hash/verify/rehash-detection wrapper and
+encoded-PHC validation. It selects Argon2id explicitly and uses the library's
+automatic random salt generation. Profile D is provisional for development;
+final production costs remain pending deployment-representative benchmarking
+and capacity validation.
+
+Before calling Argon2 verification, reject malformed or unsupported PHC values
+and bound their encoded length, algorithm, output length, and cost parameters.
+Verification must not perform unbounded work based on cost fields read from a
+stored string. The package's `needsRehash()` checks version, memory, time, and
+parallelism, but does not check algorithm id or output length; the implemented
+wrapper validates those properties explicitly and compares supported profiles
+directly.
+
+Malformed stored hashes and native errors must not reveal details to callers.
+Authentication responses remain generic. Internal diagnostics may record a
+sanitized error category and request ID, but must not include passwords,
+encoded hashes, or raw native error text.
+
+If a successful verification needs a cost-only rehash, the auth service must
+conditionally update the record using the observed `passwordHash` and
+`authVersion` so it cannot overwrite a concurrent password change. A cost-only
+rehash updates only `passwordHash`; it preserves `passwordChangedAt` and
+`authVersion`.
+
+Pepper implementation is deferred. Do not add a pepper until its separate
+secret-storage, rotation, and recovery lifecycle is reviewed.
+
+Password verification must compare hashes safely and should avoid observable
+handling differences for unknown accounts where practical. Authentication
+failures must remain generic. Login UI and API responses must not reveal
+whether an email is registered.
 
 ## 9. Registration and email verification
 
@@ -656,7 +745,7 @@ Tests must use mocks and isolated local databases. Production MongoDB Atlas cred
 2. **4.2 Dependency compatibility and security review** — verify package candidates and security posture.
 3. **4.3 Authentication configuration** — environment, cookie, session, and secret validation.
 4. **4.4 User schema and database constraints** — unique email index and account fields.
-5. **4.5 Password hashing service** — Argon2id with benchmarked parameters.
+5. **4.5 Password hashing service** — Argon2id with a provisional local profile; production costs require deployment validation.
 6. **4.6 Session-store infrastructure** — store configuration and startup ownership.
 7. **4.7 Session lifecycle** — idle, absolute, and logout session behavior.
 8. **4.8 CSRF protection** — issuance, validation, rotation, Origin policy.
@@ -687,7 +776,14 @@ Every implementation milestone requires relevant automated tests and explicit ac
 
 ## References
 
+- [Local Argon2id benchmark record](./argon2-benchmark.md)
+- [RFC 9106, Section 4: Parameter Choice](https://www.rfc-editor.org/rfc/rfc9106.html#section-4)
+- [NIST SP 800-63B-4, Section 3.1.1.2, Password Verifiers](https://pages.nist.gov/800-63-4/sp800-63b/authenticators/#passwordver)
+- [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 - OWASP Cheat Sheet Series: authentication and session guidance
 - Express.js session and proxy documentation
 - MongoDB TTL and transaction documentation
 - MDN HTTP Cookies, Fetch credentials, and CORS documentation
+
+This proposed product policy is informed by these references; it does not
+claim complete NIST SP 800-63B-4 compliance.
