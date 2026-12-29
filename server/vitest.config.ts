@@ -7,5 +7,6 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     exclude: [...configDefaults.exclude, 'tests/database/**'],
     setupFiles: ['./tests/setup.ts'],
+    maxWorkers: 4,
   },
 })

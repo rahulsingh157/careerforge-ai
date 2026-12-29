@@ -17,6 +17,7 @@ describe('security middleware', () => {
     expect(response.headers['access-control-allow-origin']).toBe(
       'http://localhost:5173',
     )
+    expect(response.headers['access-control-allow-credentials']).toBe('true')
     expect(response.headers['access-control-expose-headers']).toContain(
       'X-Request-ID',
     )
@@ -35,6 +36,7 @@ describe('security middleware', () => {
       .options('/api/health')
       .set('Origin', 'http://localhost:5173')
       .set('Access-Control-Request-Method', 'GET')
+      .set('Access-Control-Request-Headers', 'X-CSRF-Token,Content-Type')
 
     const requestId = response.headers['x-request-id'] as string
     const uuidPattern =
@@ -42,6 +44,10 @@ describe('security middleware', () => {
 
     expect(response.headers['access-control-allow-origin']).toBe(
       'http://localhost:5173',
+    )
+    expect(response.headers['access-control-allow-credentials']).toBe('true')
+    expect(response.headers['access-control-allow-headers']).toContain(
+      'X-CSRF-Token',
     )
     expect(requestId).toMatch(uuidPattern)
   })

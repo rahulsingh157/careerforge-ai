@@ -2,12 +2,12 @@
 
 ## 1. Document status
 
-- **Status:** Phase 4 architecture approved; implementation pending.
-- **Baseline commit:** `9ce56bd`.
+- **Status:** Phase 4.6 session, CSRF, and rate-limit infrastructure implemented; account flows and frontend integration remain pending.
+- **Architecture baseline commit:** `9ce56bd`.
+- **Phase 4.6 implementation baseline:** `45d97c6`.
 - **Existing foundation:** Phase 3 backend architecture is complete.
-- **Reported baseline:** 79 passing backend tests across 9 test files.
-- **Verification status:** The reported baseline has not been rerun for this documentation milestone.
-- This document describes approved direction and proposed defaults only. It does not claim that authentication functionality exists.
+- **Pre-Phase 4.6 reported baseline:** 549 passing tests across 22 files; this is historical and excludes the Phase 4.6 test additions.
+- Session infrastructure and the CSRF bootstrap endpoint are implemented, but registration, login, logout, account authorization, and frontend authentication are not.
 
 ## 2. Goals and scope
 
@@ -64,12 +64,12 @@ These are context-dependent choices, not universal security conclusions.
 | Pino | Existing | Structured logging and redaction |
 | Vitest | Existing | Unit and integration tests |
 | Supertest | Existing | HTTP integration tests |
-| `express-session` | Approved candidate | Exact version and compatibility remain to be verified |
-| `connect-mongo` | Approved candidate | Exact version and compatibility remain to be verified |
-| Argon2id implementation | Approved candidate | Package and native-binding support remain to be verified |
-| `express-rate-limit` | Approved candidate | Exact version and compatibility remain to be verified |
+| `express-session` | Installed and used | 1.19.0; TypeScript declarations 1.19.0 |
+| `connect-mongo` | Installed and used | 6.0.0; reuses the Mongoose-managed MongoClient |
+| Argon2id implementation | Installed and used | `argon2` 0.45.3; Profile D remains provisional for development only |
+| `express-rate-limit` | Installed and used | 8.7.6; provisional IP-based limiters use process-local state |
 
-Package versions, compatibility, transitive dependencies, and dependency security must be reviewed in Phase 4 Step 2 before implementation.
+These versions were inspected against the installed package APIs during Phase 4.6. Dependency security remains subject to routine audit and deployment review.
 
 ## 5. Architecture diagrams
 
@@ -292,20 +292,18 @@ password or verification state.
 
 ### SESSIONS
 
-The physical session schema depends on the session-store implementation. Conceptually each record should contain:
+The `sessions` collection stores the express-session cookie metadata and the
+minimal server-side fields `userId` (only when authenticated), `authVersion`,
+`createdAtMs`, `lastSeenAtMs`, `absoluteExpiresAtMs`, and `csrfToken`. The
+Mongo document `_id` is an HMAC-derived session key rather than the raw cookie
+session identifier.
 
-- opaque session identifier;
-- authenticated user reference when the session is authenticated;
-- authentication version;
-- created timestamp;
-- last activity timestamp;
-- absolute expiration timestamp;
-- CSRF state;
-- session expiration state.
+The session cookie identifies the record but must not contain identity or
+authorization fields. Session records must not contain password hashes or raw
+recovery tokens.
 
-The session cookie identifies the record but must not contain identity or authorization fields. Session records must not contain password hashes or raw recovery tokens.
-
-Appropriate TTL cleanup may remove expired session records. Server-side idle and absolute expiry checks remain mandatory.
+The `expires` field supports deployment-managed TTL cleanup, while the
+application enforces idle and absolute expiration on each session lookup.
 
 ### AUTH_TOKENS
 
@@ -483,24 +481,59 @@ Concurrent registration must tolerate a unique-index race and return the same ge
 
 ## 10. Session lifecycle
 
+Phase 4.6 implements session-store, middleware, lifecycle-helper, and CSRF
+bootstrap infrastructure. It does not implement login, logout, `/me`, or
+account authorization.
+
 ### Pre-authentication session
 
-The initial session may exist to bind a synchronizer CSRF token before login or registration.
+`GET /api/auth/csrf` creates or reuses an anonymous session, generates a
+32-byte cryptographically random synchronizer token, persists the session
+before returning `{ success: true, data: { csrfToken } }`, and sends
+`Cache-Control: no-store`. The token is stored in the server-side session and
+is intended to remain in frontend memory only.
 
-### Authenticated session creation
+### Future authenticated session creation
 
-Successful login creates or regenerates the session, records the authenticated user reference and `authVersion`, and initializes idle and absolute timestamps.
+The reusable helper regenerates the session identifier, rotates CSRF state,
+records only `userId`, `authVersion`, and lifecycle timestamps, and initializes
+idle and absolute expiry. No login endpoint currently calls this helper.
 
 Session ID regeneration is required after login and after privilege-changing operations.
 
-### Timeouts
+The MongoDB store uses the connected Mongoose MongoClient, the database
+selected by that connection, and a dedicated `sessions` collection. Store
+creation occurs after database connection and before the HTTP listener starts.
+Importing the Express app does not connect to MongoDB, and runtime has no
+MemoryStore fallback. Session IDs are HMAC-derived before being passed to
+connect-mongo, so its optional debug logging does not receive raw IDs.
 
-Proposed defaults:
+The installed connect-mongo `close()` method closes its supplied MongoClient.
+The application therefore never calls store `close()`; Mongoose retains sole
+ownership and closes the shared client after HTTP shutdown.
+
+connect-mongo is configured with automatic cleanup disabled. It writes an
+`expires` value and excludes expired records on lookup, but production must
+provision the `sessions.expires` TTL index with `expireAfterSeconds: 0` through
+an explicitly managed deployment operation. Runtime startup must not
+automatically synchronize or destructively alter indexes.
+
+### Timeouts and cookie renewal
+
+Configured defaults:
 
 - idle timeout: 30 minutes;
 - absolute timeout: 12 hours.
 
-Browser cookie expiry should mirror or be shorter than server-enforced expiry. Server timestamps remain authoritative.
+Every auth-route request checks server-side timestamps. Idle expiry is enforced
+at the configured boundary; idle renewal updates the cookie lifetime but caps
+it at the remaining absolute lifetime. Browser expiry and MongoDB TTL cleanup
+are supplemental, not authoritative.
+
+Session middleware uses `resave: false` and `saveUninitialized: false`. Cookies
+are HttpOnly, SameSite=Lax, Path=/, and Secure only in production; Domain is
+omitted. Production's `__Host-` cookie therefore retains the required
+host-only/path/secure attributes. No unconditional proxy trust is configured.
 
 ### Concurrent sessions and logout
 
@@ -510,12 +543,15 @@ Session races must be handled by server-side state checks and store operations; 
 
 ### Expiration and store failure
 
-Idle and absolute expirations are checked on session lookup. Store TTL cleanup is supplemental.
+Idle and absolute expirations are checked on session lookup. An expired or
+malformed lifecycle record is regenerated as an anonymous session, removing
+any prior authenticated state and rotating the CSRF token. Store TTL cleanup
+is supplemental.
 
 If the session store fails:
 
-- login fails closed;
-- protected requests return `503 Authentication unavailable`;
+- CSRF bootstrap and future protected authentication operations fail closed
+  with a sanitized `503` response;
 - `/api/auth/me` does not silently return `401`;
 - public health endpoints remain unaffected.
 
@@ -581,17 +617,20 @@ Unrestricted `trust proxy` is not approved.
 
 ## 13. CSRF protection
 
-The synchronizer-token pattern is planned:
+The synchronizer-token infrastructure is implemented:
 
 1. Issue a cryptographically random, session-bound token before authentication.
 2. Store the token or token state server-side.
 3. Return it to React for in-memory use only.
-4. Require a header-based token on login, registration, logout, password-reset, verification, and other state-changing cookie-authenticated requests.
+4. Require the `X-CSRF-Token` header on future state-changing cookie-authenticated requests.
 5. Validate the token with constant-time comparison.
 6. Rotate it after login and privilege/session changes.
-7. Reject missing or invalid tokens safely.
+7. Reject missing, malformed, or invalid tokens safely with the same generic 403 response.
 
-Origin and Referer validation may provide a defense-in-depth layer after deployment topology is confirmed.
+The reusable middleware also requires an exact configured Origin, or a matching
+Referer origin when Origin is absent. No mutating authentication endpoint exists
+yet, so the middleware is exercised through test-only routes rather than
+registered production endpoints.
 
 Missing or invalid CSRF tokens return `403` with a generic code such as `CSRF_TOKEN_INVALID`, without exposing expected token state. The frontend may request a fresh token on the dedicated CSRF endpoint.
 
@@ -620,17 +659,21 @@ The reset and verification flows require a future email delivery provider. Provi
 
 ## 15. Rate limiting
 
-Proposed controls:
+The following provisional IP controls are implemented with
+`express-rate-limit`, standard RateLimit headers, generic 429 responses, and
+IPv6-aware `/56` key normalization:
 
-| Operation | Proposed starting policy |
-|---|---|
-| Registration | 5 submissions/hour/IP; exact account key not yet defined |
-| Login | 10/minute/IP and 5/minute/account |
-| CSRF issuance | 60/minute/IP |
-| Password reset | 3/hour/IP and 3/hour/account/email |
-| Verification resend | 1/minute and 5/hour/account |
+| Operation | Implemented IP starting policy | Remaining account-specific policy |
+|---|---|---|
+| Registration | 5 submissions/hour/IP | Account key not defined |
+| Login | 10/minute/IP | 5/minute/account |
+| CSRF issuance | 60/minute/IP | None |
+| Password reset | 3/hour/IP | 3/hour/account/email |
+| Verification resend | 1/minute/IP | 5/hour/account |
 
-These thresholds are provisional, not verified requirements.
+These thresholds remain provisional. Account-derived limits are not yet
+connected because the corresponding account endpoints and safe normalized
+account-key policy do not exist.
 
 Controls must account for:
 
@@ -642,7 +685,9 @@ Controls must account for:
 - limiter storage failure;
 - sensitive logging.
 
-Redis is not required for initial single-instance development. Shared rate-limit state is required before multi-instance production deployment.
+The current express-rate-limit in-memory store is process-local. Redis is not
+required for initial single-instance development, but shared rate-limit state
+is required before multi-instance production deployment.
 
 On limiter storage failure, the default policy must fail closed or degrade to a more restrictive safe behavior according to the security review.
 
@@ -666,11 +711,12 @@ Status policy:
 
 ## 17. Proposed API contracts
 
-All endpoints are **PLANNED**.
+`GET /api/auth/csrf` is implemented. All other endpoint contracts below remain
+planned.
 
 | Endpoint | Method | Purpose | Authentication | CSRF | Proposed request fields | Success response/status | Main errors | Abuse controls | Cache |
 |---|---|---|---|---|---|---|---|---|---|
-| `/api/auth/csrf` | GET | Issue CSRF token | Public | Bootstrap | None | `{ success: true, data: { csrfToken } }`, 200 | 429, 503 | IP | no-store |
+| `/api/auth/csrf` | GET | Issue CSRF token (implemented) | Public | Bootstrap | None | `{ success: true, data: { csrfToken } }`, 200 | 429, 503 | IP | no-store |
 | `/api/auth/register` | POST | Start ownership-first enrollment | Public | Required | `email` | Generic 202 | 400, 403, 429, 503 | IP/email | no-store |
 | `/api/auth/login` | POST | Create authenticated session | Public | Required | `email`, `password` | Public principal, 200 | 400, 401, 403, 429, 503 | IP/account | no-store |
 | `/api/auth/me` | GET | Restore session principal | Protected | Not applicable | None | Public principal, 200 | 401, 503 | Normal | no-store |
@@ -715,7 +761,13 @@ Authentication credentials, session IDs, and bearer tokens must not be written t
 
 ## 19. Testing strategy
 
-The existing reported regression baseline of 79 tests across 9 test files must remain a baseline for future verification, not a claim that authentication tests exist.
+Phase 4.6 adds offline tests for CSRF bootstrap and validation, session
+cookie/lifetime/regeneration behavior, fail-closed persistence, rate limits,
+and startup ordering. A database test uses the existing disposable MongoDB
+connection to verify session persistence, expiry filtering, destruction, and
+shared-client ownership. The completed verification ran 543 offline tests
+across 22 files and 27 database tests across 4 files; account-flow tests remain
+future work.
 
 Required test categories:
 
@@ -746,10 +798,10 @@ Tests must use mocks and isolated local databases. Production MongoDB Atlas cred
 3. **4.3 Authentication configuration** — environment, cookie, session, and secret validation.
 4. **4.4 User schema and database constraints** — unique email index and account fields.
 5. **4.5 Password hashing service** — Argon2id with a provisional local profile; production costs require deployment validation.
-6. **4.6 Session-store infrastructure** — store configuration and startup ownership.
-7. **4.7 Session lifecycle** — idle, absolute, and logout session behavior.
-8. **4.8 CSRF protection** — issuance, validation, rotation, Origin policy.
-9. **4.9 Authentication rate limiting** — IP/account controls and shared state.
+6. **4.6 Session-store infrastructure** — complete; shared Mongoose client, dedicated collection, and external TTL-index requirement.
+7. **4.7 Session lifecycle** — infrastructure complete; account login/logout integration remains future work.
+8. **4.8 CSRF protection** — token bootstrap and reusable validation complete; future mutation routes must apply the middleware.
+9. **4.9 Authentication rate limiting** — provisional IP limiters complete; account limits and distributed state remain.
 10. **4.10 Registration and email verification** — ownership-first enrollment.
 11. **4.11 Login and session regeneration** — login and principal restoration.
 12. **4.12 Authentication middleware and `/me`** — resolved principal.

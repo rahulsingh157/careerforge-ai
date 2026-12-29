@@ -1,8 +1,9 @@
 # Deferred backend technical debt
 
 These items were identified in the Phase 3 architecture audit and are
-intentionally deferred. They are not authentication features and were not
-changed by the Phase 3 remediation.
+intentionally deferred unless noted otherwise. They are not Phase 3
+remediation defects. Authentication items A-01 and A-02 were resolved by
+Phase 4.6.
 
 ## Module-load environment validation (F-02)
 
@@ -32,23 +33,28 @@ routine load testing.
 
 ## Authentication architecture verification (Phase 4)
 
-The following items are unresolved authentication decisions. They are planned
-architecture concerns, not failures in the intentionally incomplete
-authentication phase.
+The following items track authentication decisions and deployment work. They
+are not failures in intentionally unfinished account-flow milestones.
 
 ### Express session and connect-mongo compatibility (A-01)
 
-Exact versions, Express 5 compatibility, TypeScript declarations, dependency
-security, and session-store behavior for `express-session` and
-`connect-mongo` remain unverified. Compatibility blocks Phase 4 session-store
-implementation and must be reviewed before code work begins.
+**Resolved in Phase 4.6.** The installed versions are `express-session`
+1.19.0, `@types/express-session` 1.19.0, and `connect-mongo` 6.0.0. The
+implemented middleware uses their installed APIs and passes the server's
+strict TypeScript check and session tests. Dependency security remains subject
+to routine audit.
 
 ### Session-store connection ownership (A-02)
 
-The selected session store must reuse or cleanly manage the existing MongoDB
-connection. It must not leave an untracked live connection after Express
-application import or during graceful shutdown. Ownership and close behavior
-must be verified in milestone 4.6 and blocks session-store infrastructure.
+**Resolved in Phase 4.6.** The Mongo store reuses the connected Mongoose
+MongoClient and selected Mongoose database. Store creation follows database
+connection; importing the Express app does not open a database connection.
+The installed `MongoStore.close()` closes its supplied client, so the
+application never calls it. HTTP shutdown precedes Mongoose disconnection,
+which remains the sole owner of the shared client.
+
+Automatic connect-mongo cleanup/index creation is disabled. See A-11 for the
+remaining deployment-managed TTL index requirement.
 
 ### Deployment topology (A-03)
 
@@ -82,9 +88,9 @@ allowlist, and detects when a supported lower-cost hash needs rehashing.
 
 Production enrollment remains blocked until a production screening dataset is
 selected and its provenance, license, version, integrity, update process, and
-packaging are approved. Authentication routes and services are not integrated.
-Conditional persistence for rehashes remains deferred to authentication
-services.
+packaging are approved. Password authentication routes and services are not
+integrated. Conditional persistence for rehashes remains deferred to
+authentication services.
 
 A controlled Windows x64 local benchmark was completed on 29 December 2026;
 the run record is in [argon2-benchmark.md](./argon2-benchmark.md). Profile D
@@ -104,24 +110,29 @@ explicit coverage. Transparent cost-only rehashes must use conditional writes
 to avoid replacing a concurrent password change and preserve
 `passwordChangedAt` and `authVersion`.
 
-Production dataset selection, endpoint integration, rate limiting, bounded
-verification/resource admission, deployment-representative benchmark and
-capacity validation, and conditional rehash-write race handling block
-production password rollout in milestone 4.5. Pepper implementation remains
-deferred pending a separate secret-lifecycle decision.
+Production dataset selection, endpoint/service integration, account-specific
+abuse controls, bounded verification/resource admission,
+deployment-representative benchmark and capacity validation, and conditional
+rehash-write race handling block production password rollout in milestone
+4.5. Phase 4.6 provides provisional IP rate-limit infrastructure but does not
+complete password endpoint protection. Pepper implementation remains deferred
+pending a separate secret-lifecycle decision.
 
 ### Rate-limit tuning (A-07)
 
-Exact registration, login, reset, resend, and CSRF thresholds remain
-provisional. Thresholds block final abuse-prevention configuration and should
-be confirmed through controlled load testing.
+Provisional IP thresholds are implemented for registration, login, reset,
+verification resend, and CSRF bootstrap. Exact thresholds remain unvalidated,
+and per-account limits remain pending because the relevant endpoint contracts
+and account-key normalization policy do not exist. Confirm final limits
+through controlled load testing before enabling account flows.
 
 ### Distributed rate limiting (A-08)
 
-Redis or another shared limiter is not required for initial single-instance
-development, but shared rate-limit state is required before multi-instance
-production deployment. Redis or managed infrastructure selection blocks
-horizontal-scaling rollout, not initial local implementation.
+The current express-rate-limit store is process-local and suitable only for
+single-instance development. Redis or another shared limiter is not required
+for initial local development, but shared rate-limit state is required before
+multi-instance production deployment. Redis or managed infrastructure
+selection blocks horizontal-scaling rollout.
 
 ### MongoDB transaction support (A-09)
 
@@ -136,3 +147,13 @@ The `__Host-careerforge.sid` cookie prefix, `Secure`, `SameSite`, credentialed
 Fetch behavior, CORS, and preflight behavior require browser-level verification
 after deployment domains are known. This blocks production cookie approval but
 not initial local architecture documentation.
+
+### Session TTL index deployment (A-11)
+
+The connect-mongo store writes `sessions.expires` and rejects expired records
+on lookup, while automatic TTL index creation is disabled. Production
+deployment must explicitly provision and verify the `{ expires: 1 }` TTL index
+with `expireAfterSeconds: 0`, and define ownership of that index operation.
+Server-side idle and absolute expiration remain authoritative even when TTL
+cleanup is delayed. This is a deployment operation, not a startup
+`syncIndexes()` task.

@@ -1,21 +1,25 @@
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Server } from 'node:http'
-import app from './app.js'
+import type { Express } from 'express'
+import type { Store } from 'express-session'
+import { createApp } from './app.js'
 import { connectDatabase, disconnectDatabase } from './config/database.js'
 import { parseEnvironment, type Environment } from './config/env.js'
 import { logger } from './config/logger.js'
+import { createMongoSessionStore } from './modules/auth/session.js'
 import { createShutdownHandler } from './shutdown.js'
 
 export type ServerStartupDependencies = {
   connectDatabase: (uri: string) => Promise<void>
   disconnectDatabase: () => Promise<void>
-  startHttpServer: (port: number) => Promise<Server>
+  createSessionStore: (authConfig: Environment['auth']) => Store
+  startHttpServer: (port: number, application: Express) => Promise<Server>
 }
 
-function startHttpServer(port: number): Promise<Server> {
+function startHttpServer(port: number, application: Express): Promise<Server> {
   return new Promise((resolveServer, rejectServer) => {
-    const server = app.listen(port)
+    const server = application.listen(port)
     const onError = (error: Error) => {
       server.removeListener('listening', onListening)
       rejectServer(error)
@@ -33,6 +37,7 @@ function startHttpServer(port: number): Promise<Server> {
 const defaultDependencies: ServerStartupDependencies = {
   connectDatabase,
   disconnectDatabase,
+  createSessionStore: (authConfig) => createMongoSessionStore(authConfig),
   startHttpServer,
 }
 
@@ -60,12 +65,22 @@ export async function startServer(
     throw new Error('Application startup failed')
   }
 
-  let startupPhase: 'database' | 'http' = 'database'
+  let startupPhase: 'database' | 'session-store' | 'http' = 'database'
 
   try {
     await dependencies.connectDatabase(mongoUri)
+    startupPhase = 'session-store'
+    const sessionStore = dependencies.createSessionStore(configuration.auth)
+    const application = createApp({
+      authConfig: configuration.auth,
+      sessionStore,
+      corsOrigin: configuration.CORS_ORIGIN,
+    })
     startupPhase = 'http'
-    const server = await dependencies.startHttpServer(configuration.PORT)
+    const server = await dependencies.startHttpServer(
+      configuration.PORT,
+      application,
+    )
 
     logger.info(
       {
@@ -82,7 +97,9 @@ export async function startServer(
         event: 'startup_failed',
         code: startupPhase === 'database'
           ? 'DATABASE_CONNECTION_FAILED'
-          : 'HTTP_SERVER_START_FAILED',
+          : startupPhase === 'session-store'
+            ? 'SESSION_STORE_INITIALIZATION_FAILED'
+            : 'HTTP_SERVER_START_FAILED',
       },
       'CareerForge AI API failed to start',
     )
