@@ -1,3 +1,4 @@
+import CareerForgeAccountPage from '../pages/CareerForgeAccountPage'
 import { Route, Routes } from 'react-router-dom'
 import { SiteLayout } from '../components/layout/SiteLayout'
 import { ComingSoonPage } from '../pages/ComingSoonPage'
@@ -9,9 +10,10 @@ export function AppRoutes() {
     <Routes>
       <Route element={<SiteLayout />}>
         <Route index element={<LandingPage />} />
-        <Route path="login" element={<ComingSoonPage title="Login" />} />
-        <Route path="register" element={<ComingSoonPage title="Registration" />} />
-        <Route path="dashboard" element={<ComingSoonPage title="Dashboard" />} />
+        <Route path="login" element={<CareerForgeAccountPage key="login" page="login" />} />
+        <Route path="register" element={<CareerForgeAccountPage key="register" page="register" />} />
+        <Route path="verify-email" element={<CareerForgeAccountPage key="verify-email" page="verify-email" />} />
+        <Route path="dashboard" element={<CareerForgeAccountPage key="dashboard" page="dashboard" />} />
         <Route path="privacy" element={<ComingSoonPage title="Privacy" />} />
         <Route path="terms" element={<ComingSoonPage title="Terms" />} />
         <Route path="*" element={<NotFoundPage />} />

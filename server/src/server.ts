@@ -8,12 +8,19 @@ import { connectDatabase, disconnectDatabase } from './config/database.js'
 import { parseEnvironment, type Environment } from './config/env.js'
 import { logger } from './config/logger.js'
 import { createMongoSessionStore } from './modules/auth/session.js'
+import { PasswordBlocklist } from './modules/auth/password.blocklist.js'
+import type { AccountService } from './modules/auth/account.js'
+import type { ActivationHandler } from './modules/auth/activation.js'
+import type { EnrollmentHandler } from './modules/auth/enrollment.js'
 import { createShutdownHandler } from './shutdown.js'
 
 export type ServerStartupDependencies = {
   connectDatabase: (uri: string) => Promise<void>
   disconnectDatabase: () => Promise<void>
   createSessionStore: (authConfig: Environment['auth']) => Store
+  createEnrollment?: (config: Environment) => Promise<EnrollmentHandler | undefined>
+  createActivation?: (config: Environment) => Promise<ActivationHandler>
+  createAccounts?: (config: Environment) => Promise<AccountService>
   startHttpServer: (port: number, application: Express) => Promise<Server>
 }
 
@@ -34,10 +41,50 @@ function startHttpServer(port: number, application: Express): Promise<Server> {
   })
 }
 
+function developmentList() {
+  // Local demo only. Production requires an approved, maintained dataset.
+  return new PasswordBlocklist([
+    '123456789012345', '1234567890123456', 'passwordpassword',
+    'CareerForge2026', 'correct horse battery staple',
+    ...['a', '1', ' ', '0'].flatMap((value) =>
+      Array.from({ length: 114 }, (_, index) => value.repeat(index + 15))),
+  ])
+}
+
 const defaultDependencies: ServerStartupDependencies = {
   connectDatabase,
   disconnectDatabase,
   createSessionStore: (authConfig) => createMongoSessionStore(authConfig),
+  async createEnrollment(config) {
+    if (!process.env.CAREERFORGE_DEV_EMAIL) return undefined
+    const { createDevelopmentEnrollment } = await import('./modules/auth/verificationMail.js')
+    const { User } = await import('./modules/users/user.model.js')
+    return createDevelopmentEnrollment(
+      User, config.NODE_ENV, config.CORS_ORIGIN, process.env,
+      () => logger.error({ event: 'verification_delivery_failed' }, 'Verification email unavailable'),
+    )
+  },
+  async createActivation(config) {
+    const recipient = process.env.CAREERFORGE_DEV_RECIPIENT
+    if (config.NODE_ENV !== 'development' || !recipient ||
+        process.env.CAREERFORGE_DEV_EMAIL !== 'resend') {
+      throw new Error('Development activation unavailable')
+    }
+    const { User } = await import('./modules/users/user.model.js')
+    const { createActivationHandler } = await import('./modules/auth/activation.js')
+    const list = developmentList()
+    return createActivationHandler(User, list, recipient)
+  },
+  async createAccounts(config) {
+    const recipient = process.env.CAREERFORGE_DEV_RECIPIENT
+    if (config.NODE_ENV !== 'development' || !recipient ||
+        process.env.CAREERFORGE_DEV_EMAIL !== 'resend') {
+      throw new Error('Development sign-in unavailable')
+    }
+    const { User } = await import('./modules/users/user.model.js')
+    const { createAccountService } = await import('./modules/auth/account.js')
+    return createAccountService(User, recipient, developmentList())
+  },
   startHttpServer,
 }
 
@@ -65,13 +112,20 @@ export async function startServer(
     throw new Error('Application startup failed')
   }
 
-  let startupPhase: 'database' | 'session-store' | 'http' = 'database'
+  let startupPhase: 'database' | 'session-store' | 'enrollment' | 'http' = 'database'
 
   try {
     await dependencies.connectDatabase(mongoUri)
     startupPhase = 'session-store'
     const sessionStore = dependencies.createSessionStore(configuration.auth)
+    startupPhase = 'enrollment'
+    const enrollment = await dependencies.createEnrollment?.(configuration)
+    const activation = enrollment ? await dependencies.createActivation?.(configuration) : undefined
+    const accounts = activation ? await dependencies.createAccounts?.(configuration) : undefined
     const application = createApp({
+      ...(accounts ? { accounts } : {}),
+      ...(activation ? { activation } : {}),
+      ...(enrollment ? { enrollment } : {}),
       authConfig: configuration.auth,
       sessionStore,
       corsOrigin: configuration.CORS_ORIGIN,
@@ -99,7 +153,9 @@ export async function startServer(
           ? 'DATABASE_CONNECTION_FAILED'
           : startupPhase === 'session-store'
             ? 'SESSION_STORE_INITIALIZATION_FAILED'
-            : 'HTTP_SERVER_START_FAILED',
+            : startupPhase === 'enrollment'
+              ? 'ENROLLMENT_INITIALIZATION_FAILED'
+              : 'HTTP_SERVER_START_FAILED',
       },
       'CareerForge AI API failed to start',
     )

@@ -1,0 +1,44 @@
+.cf-account {
+  --accent: #5135c4;
+  --ink: #191931;
+  --muted: #53566d;
+  --line: #dcddea;
+  --surface: #fff;
+  display: grid;
+  place-items: center;
+  min-height: 76svh;
+  padding: clamp(3rem,8vw,6rem) 1rem;
+  color: var(--ink);
+  background: radial-gradient(ellipse at top, #8160ed20, transparent 68%);
+}
+:is(.dark,[data-theme="dark"]) .cf-account {
+  --accent: #b8aaff;
+  --ink: #f2f0ff;
+  --muted: #babacf;
+  --line: #393a53;
+  --surface: #171829;
+  color-scheme: dark;
+}
+.cf-account .cf-card {
+  min-width: 0;
+  width: min(100%, 28rem);
+  padding: clamp(1.4rem,5vw,2.5rem);
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: var(--surface);
+  box-shadow: 0 20px 64px #24164a12;
+  overflow-wrap: anywhere;
+}
+.cf-account .cf-label { color: var(--accent); font-weight: 700; font-size: .92rem; }
+.cf-account h1 { font-size: clamp(1.65rem,5vw,2rem); line-height: 1.2; letter-spacing: -.04em; margin: 1rem 0 .7rem; font-weight: 750; }
+.cf-account p { color: var(--muted); line-height: 1.6; margin: .85rem 0 1.5rem; }
+.cf-account p:last-child { margin: 1.3rem 0 0; font-size: .92rem; }
+.cf-account label { font-weight: 600; display: block; margin: 1rem 0; font-size: .92rem; }
+.cf-account input { width: 100%; margin-top: .4rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); color: var(--ink); padding: .8rem; font-size: 1rem; font-weight: 400; }
+.cf-account a { color: var(--accent); font-weight: 650; text-decoration: underline; text-underline-offset: .18em; }
+.cf-account button, .cf-account .cf-primary { display: block; background: #5135c4; border-radius: .75rem; width: 100%; min-height: 48px; padding: .8rem; font-weight: 650; text-align: center; color: white; cursor: pointer; text-decoration: none; }
+.cf-account .cf-quiet { margin-top: .6rem; color: var(--accent); background: transparent; }
+.cf-account button:hover, .cf-account .cf-primary:hover { filter: brightness(1.1); }
+.cf-account button:disabled { opacity: .65; cursor: wait; }
+.cf-account :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.cf-account .cf-error { border-left: 3px solid #e65c64; padding-left: .8rem; color: var(--ink); }
