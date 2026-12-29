@@ -46,13 +46,12 @@ export function SaveReport({ kind, text }: Snapshot) {
 }
 
 export function SavedReports() {
-  const [open, setOpen] = useState(false)
+  const [kind, setKind] = useState<Snapshot['kind'] | 'all'>('all')
   const [revision, setRevision] = useState(0)
   const [items, setItems] = useState<Report[]>([])
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   useEffect(() => {
-    if (!open) return
     const controller = new AbortController()
     function refresh() { setRevision(n => n + 1) }
     window.addEventListener('cf-reports-updated', refresh)
@@ -75,7 +74,7 @@ export function SavedReports() {
       controller.abort()
       window.removeEventListener('cf-reports-updated', refresh)
     }
-  }, [open, revision])
+  }, [revision])
 
   async function remove(id: string) {
     if (busy || !window.confirm('Permanently delete this saved report?')) return
@@ -90,15 +89,19 @@ export function SavedReports() {
     }
   }
 
-  return <section className="cf-history">
-    <button aria-expanded={open} onClick={() => setOpen(!open)}>
-      {open ? 'Hide saved reports ↑' : 'Saved reports ↓'}
-    </button>
-    {open && <div className="cf-panel">
-      <div className="cf-row"><h2>Saved reports</h2>
+  const visible = items.filter(item => kind === 'all' || item.kind === kind)
+  return <section className="cf-history cf-panel">
+      <div className="cf-row"><h2>Report library</h2>
         <button onClick={() => setRevision(n => n + 1)}>Refresh list</button></div>
       <p role="status">{status}</p>
-      {items.map(item => <details key={item.id}>
+      <div className="cf-filters">
+        {(['all', 'plan', 'review', 'interview'] as const).map(key =>
+          <button key={key} aria-pressed={key === kind} onClick={() => setKind(key)}>
+            {key === 'all' ? 'All reports' : labels[key]}
+          </button>)}
+      </div>
+      {items.length > 0 && !visible.length && <p>No reports in this category yet.</p>}
+      {visible.map(item => <details key={item.id}>
         <summary>{labels[item.kind]} · {new Date(item.createdAt).toLocaleString()}</summary>
         <pre>{item.text}</pre>
         <div className="cf-row">
@@ -107,6 +110,5 @@ export function SavedReports() {
           <button disabled={busy} onClick={() => void remove(item.id)}>Delete report</button>
         </div>
       </details>)}
-    </div>}
   </section>
 }

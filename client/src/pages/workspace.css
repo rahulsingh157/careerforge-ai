@@ -9,15 +9,12 @@
   --accent:#bfadff; --pale:#2a244c; --green:#84e9c4; --mint:#123a37; color-scheme:dark;
 }
 .cf-shell { max-width:1120px; margin:auto }
-.cf-who,.cf-row,.cf-intro,.cf-who span,.cf-who div { display:flex; align-items:center; gap:.85rem; flex-wrap:wrap; justify-content:space-between }
-.cf-who { padding-bottom:1.2rem; border-bottom:1px solid var(--border); font-size:.92rem; overflow-wrap:anywhere }
-.cf-who b { width:2.4rem; height:2.4rem; display:grid; place-items:center; border-radius:50%; background:var(--pale); color:var(--accent) }
+.cf-row,.cf-intro { display:flex; align-items:center; gap:.85rem; flex-wrap:wrap; justify-content:space-between }
 .cf-work button,.cf-work a { color:var(--accent); font-weight:650; cursor:pointer; min-height:44px; font-size:.91rem; display:inline-flex; align-items:center }
 .cf-work button:hover,.cf-work a:hover { text-decoration:underline; text-underline-offset:4px }
 .cf-work button:disabled { opacity:.55; cursor:default; text-decoration:none }
 .cf-work :focus-visible { outline:3px solid var(--accent); outline-offset:4px }
 .cf-intro { margin:clamp(2rem,4vw,3.2rem) 0 1.8rem }
-.cf-intro span { background:var(--mint); color:var(--green); font-size:.82rem; padding:.5rem .9rem; border-radius:30px; font-weight:600 }
 .cf-work small { color:var(--accent); font-size:.73rem; font-weight:750; letter-spacing:.13em }
 .cf-work h1 { font-size:clamp(2rem,4vw,3rem); line-height:1.15; margin:.5rem 0; letter-spacing:-.045em; font-weight:750 }
 .cf-work h2 { font-size:1.35rem; font-weight:700; letter-spacing:-.035em }
@@ -43,12 +40,10 @@
 .cf-task input { margin-top:.15rem; width:1.12rem; height:1.12rem; flex-shrink:0; accent-color:#6739cc }
 @media(max-width:800px) {
   .cf-columns { grid-template-columns:minmax(0,1fr) }
-  .cf-who { gap:.25rem }
 }
 
 /* Only suppress guest actions while a verified workspace is mounted. */
 body:has(.cf-work) header a:is([href="/login"],[href="/register"],[href="/login/"],[href="/register/"]) { display:none }
-.cf-work .cf-intro { margin:1.7rem 0 1.4rem }
 .cf-work .cf-import { margin:.85rem 0 .55rem }
 .cf-import label { margin:0 }
 .cf-import button { gap:.45rem; padding:0 .9rem; border-radius:.7rem; background:var(--pale) }
@@ -82,7 +77,63 @@ body:has(.cf-work) header a:is([href="/login"],[href="/register"],[href="/login/
 .cf-interview .cf-row .cf-note { margin:.85rem 0 }
 .cf-interview textarea { margin-bottom:.8rem }
 .cf-save { display:inline-flex; align-items:center; flex-wrap:wrap; gap:.6rem; margin-inline:.75rem; color:var(--soft); font-size:.88rem }
-.cf-history { margin-top:.6rem }
 .cf-history details { border-top:1px solid var(--border); padding:.8rem 0 }
 .cf-history summary { cursor:pointer; padding:.6rem 0; color:var(--accent); font-weight:600 }
 .cf-history pre { background:var(--base); white-space:pre-wrap; overflow-wrap:anywhere; padding:1rem; border-radius:.8rem; font:inherit }
+
+/* Dashboard navigation stays scoped to the signed-in workspace. */
+body:has(.cf-work) header a:is([href$="#features"],[href$="#how-it-works"]),
+body:has(.cf-work) footer { display:none }
+.cf-work { min-height:100vh; padding:2rem clamp(1rem,3.5vw,4rem) 5rem }
+.cf-work .cf-shell { max-width:1370px; display:grid; grid-template-columns:238px minmax(0,1fr); align-items:start; gap:clamp(1.5rem,3vw,3.6rem) }
+.cf-rail { position:sticky; top:6rem; border:1px solid var(--border); border-radius:1.25rem; background:var(--paper); padding:1.35rem .85rem .85rem }
+.cf-rail small { display:block; padding:0 .75rem .95rem }
+.cf-rail nav { display:grid; gap:.4rem }
+.cf-rail button,.cf-filters button { gap:.65rem; border-radius:.75rem; padding:.65rem .78rem; color:var(--soft); text-align:left; line-height:1.35 }
+.cf-rail svg { flex-shrink:0 }
+.cf-rail nav button:hover,.cf-filters button:hover { background:var(--base); text-decoration:none }
+.cf-rail nav button[aria-current],.cf-filters button[aria-pressed="true"] { color:var(--accent); background:var(--pale) }
+.cf-rail nav button[aria-current] { box-shadow:inset 3px 0 var(--accent) }
+.cf-progress { padding:1rem .75rem 0; font-size:.85rem; color:var(--soft) }
+.cf-progress progress { width:100%; height:.55rem; accent-color:var(--accent) }
+.cf-profile { border-top:1px solid var(--border); margin-top:1.4rem; padding-top:.85rem; display:grid; min-width:0 }
+.cf-profile span { padding:.3rem .5rem .6rem; display:flex; align-items:center; gap:.55rem; overflow-wrap:anywhere; font-size:.88rem; font-weight:600 }
+.cf-profile b { display:grid; place-items:center; background:var(--pale); color:var(--accent); width:2.1rem; height:2.1rem; flex:none; border-radius:50% }
+.cf-profile button { font-size:.84rem }
+.cf-content { min-width:0 }
+.cf-content .cf-intro { margin:0 0 1.6rem }
+.cf-content h1 { font-size:clamp(1.95rem,3.5vw,2.7rem); margin-top:0 }
+.cf-content h1:focus { outline:none }
+.cf-content .cf-panel { padding:clamp(1.1rem,2vw,1.7rem); border-radius:1.15rem }
+.cf-content .cf-summary { background:linear-gradient(155deg,var(--pale),transparent 42%),var(--paper) }
+.cf-summary small,.cf-quick small,.cf-next small { display:block; margin-bottom:.6rem }
+.cf-content .cf-empty { width:96px; height:96px; font-size:1rem }
+.cf-content .cf-review[hidden] { display:none }
+.cf-review > .cf-interview { border:0; margin:0; padding:0 }
+.cf-quick { margin-bottom:1.3rem }
+.cf-quick h2 { margin:.65rem 0; max-width:52ch }
+.cf-next button { display:flex }
+.cf-filters { display:flex; gap:.35rem; flex-wrap:wrap; margin-block:1rem }
+.cf-filters button { font-size:.86rem; border:1px solid var(--border) }
+.cf-history summary { overflow-wrap:anywhere }
+.cf-content .cf-save { margin:0 .5rem; vertical-align:middle }
+.cf-save button { padding:.5rem .75rem; border-radius:.65rem; background:var(--pale) }
+@media(max-height:650px) { .cf-rail { position:static } }
+@media(max-width:1100px) {
+  .cf-work .cf-shell { grid-template-columns:minmax(0,1fr); gap:1.3rem }
+  .cf-rail { position:static; padding:.6rem }
+  .cf-rail nav { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .cf-rail nav button { justify-content:center }
+  .cf-rail small,.cf-progress { display:none }
+  .cf-profile { display:flex; align-items:center; flex-wrap:wrap; margin-top:.45rem; padding-top:.35rem }
+  .cf-profile span { margin-right:auto; padding-bottom:.3rem }
+}
+@media(max-width:760px) {
+  .cf-work { padding:1rem .85rem 3rem }
+  .cf-rail nav { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .cf-rail nav button { justify-content:flex-start; font-size:.82rem; padding:.5rem; gap:.45rem }
+  .cf-profile button { font-size:.8rem; padding:.35rem .55rem }
+  .cf-profile span { width:100% }
+  .cf-content .cf-save { margin:0 }
+  .cf-content .cf-save button { margin-right:.65rem }
+}

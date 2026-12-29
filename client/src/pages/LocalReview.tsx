@@ -11,7 +11,9 @@ const labels = {
 type Review = Record<keyof typeof labels, string>
 const fields = Object.keys(labels) as (keyof Review)[]
 
-export default function LocalReview({ job, resume }: { job: string; resume: string }) {
+export default function LocalReview({
+  job, resume, view, show,
+}: { job: string; resume: string; view: string; show: (next: 'review' | 'practice') => void }) {
   const [review, setReview] = useState<Review | null>(null)
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
@@ -63,7 +65,8 @@ export default function LocalReview({ job, resume }: { job: string; resume: stri
   }
 
   return (
-    <section className="cf-panel cf-review">
+    <>
+    <section hidden={view !== 'review'} className="cf-panel cf-review">
       <div className="cf-row">
         <h2>AI resume review</h2>
         {busy ? <button onClick={() => active.current?.abort()}>Cancel</button> :
@@ -83,8 +86,16 @@ export default function LocalReview({ job, resume }: { job: string; resume: stri
           Download AI review ↓
         </a>
         <SaveReport kind="review" text={fields.map(key => labels[key] + '\n' + review[key]).join('\n\n')} />
-        <InterviewPractice key={review.question} first={review.question} />
+        <div><button onClick={() => show('practice')}>Practice interview questions →</button></div>
       </>}
     </section>
+    <section hidden={view !== 'practice'} className="cf-panel cf-review">
+      {review ? <InterviewPractice key={review.question} first={review.question} /> : <>
+        <h2>Personalized mock interview</h2>
+        <p>Generate an AI review first. Its interview question starts your first round.</p>
+        <button className="cf-go" onClick={() => show('review')}>Open AI review →</button>
+      </>}
+    </section>
+    </>
   )
 }

@@ -1,8 +1,17 @@
+import { FileSearch, Sparkles, MessagesSquare, FolderOpen, Target, LogOut } from 'lucide-react'
 import { SavedReports, SaveReport } from './SavedReports'
 import { useRef, useState } from 'react'
 import { compareSkills } from './roleSkills'
 import LocalReview from './LocalReview'
 import './workspace.css'
+
+const sections = [
+  { id: 'skills', icon: FileSearch, name: 'Resume analyzer', title: 'Tailor your resume', hint: 'Compare a role with your experience and build a practical action plan.' },
+  { id: 'review', icon: Sparkles, name: 'AI review', title: 'Refine your resume', hint: 'Get feedback on your experience and a suggested rewrite for one bullet.' },
+  { id: 'practice', icon: MessagesSquare, name: 'Interview practice', title: 'Practice your answers', hint: 'Try a quick question or work through three rounds with Gemini.' },
+  { id: 'reports', icon: FolderOpen, name: 'Saved reports', title: 'Your saved reports', hint: 'Revisit your skill plans, AI reviews and interview notes.' },
+] as const
+type View = typeof sections[number]['id']
 
 type Props = {
   email: string
@@ -17,6 +26,16 @@ const example = {
 }
 
 export default function Workspace({ email, busy, error, onLogout }: Props) {
+  const [view, setView] = useState<View>('skills')
+  const section = sections.find(item => item.id === view) ?? sections[0]
+  const heading = useRef<HTMLHeadingElement>(null)
+  function show(next: View) {
+    setView(next)
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true })
+      window.scrollTo({ top: 0 })
+    })
+  }
   const picker = useRef<HTMLInputElement>(null)
   const [reading, setReading] = useState(false)
   const [notice, setNotice] = useState('')
@@ -80,29 +99,40 @@ export default function Workspace({ email, busy, error, onLogout }: Props) {
   return (
     <div className="cf-work">
       <div className="cf-shell">
-        <div className="cf-who">
-          <span><b aria-hidden="true">{email.slice(0, 1).toUpperCase()}</b>{email}</span>
-          <div>
-            <button disabled={busy} onClick={() => onLogout(false)}>Sign out</button>
+        <aside className="cf-rail">
+          <small>MY WORKSPACE</small>
+          <nav aria-label="Workspace">
+            {sections.map(({ id, icon: Icon, name }) =>
+              <button key={id} aria-current={view === id ? 'page' : undefined} onClick={() => show(id)}>
+                <Icon size={19} aria-hidden="true" />{name}
+              </button>)}
+          </nav>
+          {report && <div className="cf-progress">
+            <div className="cf-row"><strong>Action plan</strong>{done.length}/3</div>
+            <progress aria-label="Action plan completion" value={done.length} max={3} />
+          </div>}
+          <div className="cf-profile">
+            <span><b aria-hidden="true">{email.slice(0, 1).toUpperCase()}</b>{email}</span>
+            <button disabled={busy} onClick={() => onLogout(false)}><LogOut size={16} aria-hidden="true" />Sign out</button>
             <button disabled={busy} onClick={() => onLogout(true)}>Sign out everywhere</button>
           </div>
-        </div>
+        </aside>
+        <div className="cf-content">
         {error && <p role="alert">{error}</p>}
-        <SavedReports />
         <div className="cf-intro">
-          <div><small>CAREER WORKSPACE</small>
-            <h1>Tailor your resume</h1>
-            <p>Compare your experience with a job posting, then plan your next edit.</p>
+          <div>
+            <h1 tabIndex={-1} ref={heading}>{section.title}</h1>
+            <p>{section.hint}</p>
           </div>
-          <span>Local keyword check</span>
         </div>
-        <div className="cf-columns">
+        {view === 'reports' && <SavedReports />}
+        {view === 'skills' && <div className="cf-columns">
           <section className="cf-panel">
-            <div className="cf-row"><h2>Compare skills</h2>
+            <div className="cf-row"><h2>Role and resume</h2>
               <button onClick={() => update('', '')} disabled={reading || (!job && !resume && !notice)}>Clear</button>
             </div>
             <label htmlFor="cf-job">Job description or role title</label>
-            <textarea disabled={reading} id="cf-job" rows={6} maxLength={30000} value={job} spellCheck={false}
+            <textarea disabled={reading} id="cf-job" rows={4} maxLength={30000} value={job} spellCheck={false}
               placeholder="Paste the full job description or enter “frontend developer”…"
               onChange={e => update(e.target.value, resume)} />
             <div className="cf-row cf-import">
@@ -121,7 +151,7 @@ export default function Workspace({ email, busy, error, onLogout }: Props) {
               </button>
             </div>
             <div className="cf-file-status" role="status">{notice}</div>
-            <textarea disabled={reading} id="cf-resume" rows={8} maxLength={30000} value={resume} spellCheck={false}
+            <textarea disabled={reading} id="cf-resume" rows={5} maxLength={30000} value={resume} spellCheck={false}
               placeholder="Paste your skills, projects and experience. Leave out contact details."
               onChange={e => update(job, e.target.value)} />
             <p className="cf-note">Text-only PDFs up to 5 MB and 10 pages. Each field accepts 30,000 characters. PDF extraction runs in your browser. Refreshing clears unsaved work.</p>
@@ -132,6 +162,7 @@ export default function Workspace({ email, busy, error, onLogout }: Props) {
             </div>
           </section>
           <section className="cf-panel cf-summary" aria-live="polite">
+            <small>LOCAL KEYWORD CHECK</small>
             <h2>{result?.preset ? result.preset + ' preset' : 'Keyword coverage'}</h2>
             {result?.preset && <p className="cf-preset">Example skills for this title. Paste a full job description for employer-specific coverage.</p>}
             {result && result.percent !== null ? <>
@@ -149,12 +180,12 @@ export default function Workspace({ email, busy, error, onLogout }: Props) {
               <div className="cf-tags cf-gaps">{result.missing.length ? result.missing.map(s => <span key={s}>{s}</span>) : 'All recognized terms found'}</div>
               <p className="cf-note">A fixed dictionary can miss terms or misread context. This percentage only counts mentions.</p>
             </> : <>
-              <div className="cf-empty" aria-hidden="true">◎</div>
+              <div className="cf-empty" aria-hidden="true"><Target size={52} strokeWidth={1.5} /></div>
               <p>{result ? 'No supported skills detected in the posting. Include the technical requirements.' : 'Your comparison will appear here. Start with both text fields or try the example.'}</p>
             </>}
           </section>
-          {result && <LocalReview job={job} resume={resume} />}
-          {report && <>
+
+          {report && (
             <section className="cf-panel">
               <div className="cf-row"><h2>Action plan</h2><span>{done.length}/3</span></div>
               {tasks.map((task, i) => <label className="cf-task" key={i}>
@@ -165,12 +196,26 @@ export default function Workspace({ email, busy, error, onLogout }: Props) {
               <a href={'data:text/plain;charset=utf-8,' + encodeURIComponent(report)} download="careerforge-plan.txt">Download plan ↓</a>
               <SaveReport kind="plan" text={report} />
             </section>
-            <section className="cf-panel">
-              <small>INTERVIEW PRACTICE · {question + 1}/3</small>
-              <p aria-live="polite">{questions[question]}</p>
-              <button onClick={() => setQuestion((question + 1) % questions.length)}>Next question →</button>
-            </section>
-          </>}
+          )}
+          {result && <section className="cf-panel cf-next">
+            <small>NEXT STEPS</small>
+            <h2>Prepare for this role</h2>
+            <p>Review a resume bullet with Gemini or rehearse your answers.</p>
+            <button onClick={() => show('review')}>Open AI review →</button>
+            <button onClick={() => show('practice')}>Interview practice →</button>
+          </section>}
+        </div>}
+        {view === 'practice' && <section className="cf-panel cf-quick">
+          <small>QUICK PRACTICE · {question + 1}/3</small>
+          <h2 aria-live="polite">{questions[question]}</h2>
+          <button onClick={() => setQuestion((question + 1) % questions.length)}>Next question →</button>
+        </section>}
+        {!result && (view === 'practice' || view === 'review') && <section className="cf-panel">
+          <h2>Start with a comparison</h2>
+          <p>Compare a job and resume first. You can use the example to try the AI tools.</p>
+          <button className="cf-go" onClick={() => show('skills')}>Open resume analyzer →</button>
+        </section>}
+        {result && <LocalReview job={job} resume={resume} view={view} show={show} />}
         </div>
       </div>
     </div>
