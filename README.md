@@ -68,6 +68,26 @@ npm run build
 npm start
 ```
 
+## Backend tests
+
+Prepare the pinned MongoDB test binary before the first database test run.
+This may require network access to the official MongoDB download source; it
+does not start a MongoDB server:
+
+```powershell
+Set-Location server
+npm run database:prepare
+```
+
+The regular test suite remains offline and does not start MongoDB. Database
+tests use a disposable local MongoDB process bound to loopback:
+
+```powershell
+npm test
+npm run test:database
+npm run test:all
+```
+
 Build the frontend separately:
 
 ```powershell

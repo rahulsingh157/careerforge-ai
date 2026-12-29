@@ -243,7 +243,40 @@ The design uses three conceptual collections.
 | `createdAt` | Account audit timestamp | Internal | Yes | Rarely |
 | `updatedAt` | Account update timestamp | Internal | Yes | Rarely |
 
-The normalized email should use a documented, consistent Unicode and case policy. A unique index must be created on `emailNormalized` in a future implementation. Unique-index duplicate key errors from concurrent registration attempts must be translated into generic safe responses; registration must not return an alternative duplicate-email status.
+#### Implemented User model email identity policy
+
+The Phase 4.4 User model implements a shared email normalizer and canonical
+email validation. Its MVP policy is:
+
+- Accept the ASCII dot-atom local-part subset; reject quoted and unsupported
+  Unicode local parts.
+- Preserve local-part case, dots, and plus-addressing. No provider-specific
+  alias transformations are applied.
+- Convert domains to ASCII using Node.js IDNA handling, then lowercase the
+  canonical domain.
+- Reject control characters.
+- Limit raw input to 1,024 JavaScript string code units before trimming, the
+  local part to 64 ASCII characters, each canonical domain label to 63
+  characters, the canonical domain to 253 characters, and the canonical email
+  to 254 characters.
+
+The User schema requires an already-canonical `emailNormalized` value and
+declares one unique index on that field with simple binary collation. Database
+integration tests verify the declared index and duplicate behavior on a
+disposable MongoDB instance. This does not claim that an index has been
+deployed to a live or production database.
+
+Local-part case remains significant to the canonical identity, even though
+different case variants may reach the same provider inbox. Normalization
+establishes a stable identity key; it does not prove mailbox ownership.
+`emailVerifiedAt` is a model field, while the verification endpoints and
+mailbox-ownership lifecycle remain planned.
+
+Every future identity flow, including registration, login, recovery, resend,
+and verification, must reuse this same normalizer before account lookup or
+write. Unique-index duplicate-key errors from concurrent registration attempts
+must be translated into generic safe responses; registration must not return
+an alternative duplicate-email status.
 
 `emailVerifiedAt` derives verification state and avoids a redundant boolean.
 
