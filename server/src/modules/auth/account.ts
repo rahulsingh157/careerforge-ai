@@ -1,3 +1,4 @@
+import { multiUser } from './accountMode.js'
 import type { createReports } from './reports.js'
 import { randomBytes } from 'node:crypto'
 import { Types, type Model } from 'mongoose'
@@ -12,16 +13,19 @@ import type { AuthenticatedSessionPrincipal } from './session.js'
 const binary = { locale: 'simple' } as const
 
 export async function createAccountService(
-  users: Model<UserSchemaFields>, recipient: string, list: PasswordBlocklist,
+  users: Model<UserSchemaFields>, recipient: string | typeof multiUser, list: PasswordBlocklist,
 ) {
-  if (!recipient || normalizeEmail(recipient) !== recipient) throw new Error('Invalid account configuration')
+  if (recipient !== multiUser && (!recipient || normalizeEmail(recipient) !== recipient)) {
+    throw new Error('Invalid account configuration')
+  }
   const dummy = await hashNewPassword(randomBytes(32).toString('hex'), list)
   let running = 0
   let attempts: number[] = []
 
   function identity(principal: AuthenticatedSessionPrincipal) {
     return {
-      _id: new Types.ObjectId(principal.userId), status: 'active' as const, emailNormalized: recipient,
+      _id: new Types.ObjectId(principal.userId), status: 'active' as const,
+      ...(recipient === multiUser ? {} : { emailNormalized: recipient }),
       authVersion: principal.authVersion, emailVerifiedAt: { $ne: null },
     }
   }
@@ -41,8 +45,7 @@ export async function createAccountService(
       if (error instanceof EmailNormalizationError) return null
       throw error
     }
-    // Single-inbox development mode. All addresses share this admission
-    // budget so a rejected request cannot reveal the configured recipient.
+    // Shared process budget applies to unknown and known addresses alike.
     const now = Date.now()
     attempts = attempts.filter((at) => at > now - 60_000)
     if (running >= 2 || attempts.length >= 20) return 'busy' as const
@@ -51,7 +54,7 @@ export async function createAccountService(
     try {
       const row = await users.findOne({ emailNormalized: email }).collation(binary)
         .select('+passwordHash').lean().exec()
-      const eligible = row && email === recipient && row.status === 'active' &&
+      const eligible = row && (recipient === multiUser || email === recipient) && row.status === 'active' &&
         row.emailVerifiedAt instanceof Date && typeof row.passwordHash === 'string' &&
         Number.isSafeInteger(row.authVersion) && row.authVersion >= 0
       const candidate = eligible && row ? row.passwordHash : dummy

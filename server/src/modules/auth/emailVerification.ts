@@ -7,6 +7,7 @@ const PURPOSE = 'email_verification' as const
 export type EmailVerificationRecord = Readonly<{
   userId: ObjectId
   purpose: typeof PURPOSE
+  emailNormalized?: string
   tokenHash: string
   createdAt: Date
   expiresAt: Date
@@ -60,7 +61,8 @@ export async function replaceVerification(
   const { userId, tokenHash, createdAt, expiresAt } = record
   await records(db).replaceOne(
     { userId, purpose: PURPOSE },
-    { userId, tokenHash, createdAt, expiresAt, purpose: PURPOSE },
+    { userId, tokenHash, createdAt, expiresAt, purpose: PURPOSE,
+      ...(record.emailNormalized === undefined ? {} : { emailNormalized: record.emailNormalized }) },
     { upsert: true, ...(session ? { session } : {}) },
   )
 }
@@ -80,6 +82,16 @@ export async function findVerificationOwner(
   return match?.userId ?? null
 }
 
+// Multi-user links must still belong to the exact address that received them.
+export async function findVerificationTarget(db: Db, tokenHash: string) {
+  const row = await records(db).findOne(
+    { purpose: PURPOSE, tokenHash, expiresAt: { $gt: new Date() } },
+    { projection: { userId: 1, emailNormalized: 1, _id: 0 } },
+  )
+  if (!row?.userId || typeof row.emailNormalized !== 'string' || !row.emailNormalized) return null
+  return { userId: row.userId, emailNormalized: row.emailNormalized }
+}
+
 // The activation service must use the same transaction for the pending-to-active
 // update and throw on a failed update so the token deletion rolls back.
 export async function consumeVerification(
@@ -87,6 +99,7 @@ export async function consumeVerification(
   session: ClientSession,
   userId: ObjectId,
   token: unknown,
+  emailNormalized?: string,
 ): Promise<boolean> {
   if (!session.inTransaction()) {
     throw new Error('Email verification requires an active transaction')
@@ -94,8 +107,9 @@ export async function consumeVerification(
   const tokenHash = verificationDigest(token)
   if (!tokenHash) return false
   const result = await records(db).deleteOne(
-    { userId, purpose: PURPOSE, tokenHash, expiresAt: { $gt: new Date() } },
-    { session },
+    { userId, purpose: PURPOSE, tokenHash, expiresAt: { $gt: new Date() },
+      ...(emailNormalized === undefined ? {} : { emailNormalized }) },
+    { session, collation: { locale: 'simple' } },
   )
   return result.deletedCount === 1
 }

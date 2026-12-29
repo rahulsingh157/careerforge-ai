@@ -1,6 +1,7 @@
+import { multiUser } from './accountMode.js'
 import type { Model } from 'mongoose'
 import type { UserSchemaFields } from '../users/user.model.js'
-import { consumeVerification, findVerificationOwner, verificationDigest } from './emailVerification.js'
+import { consumeVerification, findVerificationOwner, findVerificationTarget, verificationDigest } from './emailVerification.js'
 import { PasswordBlockedError, type PasswordBlocklist } from './password.blocklist.js'
 import { PasswordPolicyError } from './password.policy.js'
 import { hashNewPassword } from './password.js'
@@ -14,7 +15,7 @@ class InvalidVerification extends Error {}
 export function createActivationHandler(
   users: Model<UserSchemaFields>,
   blocklist: PasswordBlocklist,
-  allowedRecipient: string,
+  allowedRecipient: string | typeof multiUser,
 ): ActivationHandler {
   const db = users.db.db
   if (!db || !allowedRecipient) throw new Error('Activation unavailable')
@@ -26,11 +27,14 @@ export function createActivationHandler(
     if (inFlight.has(digest) || inFlight.size >= 2) return 'busy'
     inFlight.add(digest)
     try {
-      const userId = await findVerificationOwner(db, token)
-      if (!userId) return 'invalid'
+      const target = allowedRecipient === multiUser
+        ? await findVerificationTarget(db, digest)
+        : { userId: await findVerificationOwner(db, token), emailNormalized: allowedRecipient }
+      if (!target?.userId) return 'invalid'
+      const { userId, emailNormalized } = target
       const filter = {
         _id: userId, status: 'pending' as const, authVersion: 0,
-        emailNormalized: allowedRecipient, passwordHash: { $exists: false },
+        emailNormalized, passwordHash: { $exists: false },
         emailVerifiedAt: null, passwordChangedAt: null,
       }
       const collation = { locale: 'simple' } as const
@@ -42,7 +46,8 @@ export function createActivationHandler(
       const session = await users.db.startSession()
       try {
         await session.withTransaction(async () => {
-          if (!await consumeVerification(db, session, userId, token)) {
+          const expectedAddress = allowedRecipient === multiUser ? emailNormalized : undefined
+          if (!await consumeVerification(db, session, userId, token, expectedAddress)) {
             throw new InvalidVerification()
           }
           const user = await users.findOne(filter).collation(collation)

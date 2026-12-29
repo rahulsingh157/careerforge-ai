@@ -1,3 +1,4 @@
+import { multiUser } from './accountMode.js'
 import { MongoServerError } from 'mongodb'
 import type { Model } from 'mongoose'
 import type { UserSchemaFields } from '../users/user.model.js'
@@ -28,6 +29,7 @@ export async function createEnrollmentHandler(
   users: Model<UserSchemaFields>,
   deliver: VerificationDelivery,
   onDeliveryFailure: () => void,
+  mode?: typeof multiUser,
 ): Promise<EnrollmentHandler> {
   const db = users.db.db
   if (!db) throw new Error('Enrollment database unavailable')
@@ -74,7 +76,7 @@ export async function createEnrollmentHandler(
     try {
       await tokens.replaceOne(
         { userId: record.userId, purpose: record.purpose, ...eligibility },
-        record,
+        mode === multiUser ? { ...record, emailNormalized } : record,
         { upsert: true, collation: binary },
       )
     } catch (error) {
