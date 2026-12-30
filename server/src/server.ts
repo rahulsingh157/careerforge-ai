@@ -42,7 +42,7 @@ function startHttpServer(port: number, application: Express): Promise<Server> {
 }
 
 function developmentList() {
-  // Local demo only. Production requires an approved, maintained dataset.
+  // Synthetic demo and invited pilot only. Public enrollment needs a maintained dataset.
   return new PasswordBlocklist([
     '123456789012345', '1234567890123456', 'passwordpassword',
     'CareerForge2026', 'correct horse battery staple',
@@ -119,13 +119,24 @@ export async function startServer(
     startupPhase = 'session-store'
     const sessionStore = dependencies.createSessionStore(configuration.auth)
     startupPhase = 'enrollment'
-    const enrollment = await dependencies.createEnrollment?.(configuration)
-    const activation = enrollment ? await dependencies.createActivation?.(configuration) : undefined
-    const accounts = activation ? await dependencies.createAccounts?.(configuration) : undefined
+    async function existingServices(config: Environment) {
+      const enrollment = await dependencies.createEnrollment?.(config)
+      const activation = enrollment ? await dependencies.createActivation?.(config) : undefined
+      const accounts = activation ? await dependencies.createAccounts?.(config) : undefined
+      return {
+        ...(accounts ? { accounts } : {}),
+        ...(activation ? { activation } : {}),
+        ...(enrollment ? { enrollment } : {}),
+      }
+    }
+    const services = dependencies === defaultDependencies && process.env.CAREERFORGE_PILOT
+      ? await (await import('./modules/auth/hosted.js')).hostedPilot(
+          configuration.CORS_ORIGIN, developmentList(),
+          () => logger.error({ event: 'verification_delivery_failed' }, 'Verification unavailable'),
+        )
+      : await existingServices(configuration)
     const application = createApp({
-      ...(accounts ? { accounts } : {}),
-      ...(activation ? { activation } : {}),
-      ...(enrollment ? { enrollment } : {}),
+      ...services,
       authConfig: configuration.auth,
       sessionStore,
       corsOrigin: configuration.CORS_ORIGIN,
@@ -202,6 +213,11 @@ function registerShutdownHandlers(server: Server): void {
   process.on('SIGTERM', () => {
     void shutdown('SIGTERM')
   })
+}
+
+export async function runHostedServer(): Promise<void> {
+  const server = await startServer()
+  registerShutdownHandlers(server)
 }
 
 const entryPoint = process.argv[1]

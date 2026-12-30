@@ -38,6 +38,7 @@ function principalOf(req: Request) {
 
 export function createAccountRouter(
   config: AuthConfig, store: Store, origin: string, accounts?: AccountService,
+  pilot = false,
 ) {
   const router = Router()
   const session = createSessionMiddleware(config, store)
@@ -95,7 +96,7 @@ export function createAccountRouter(
     handler: (_req, res) => fail(res, 429, 'REPORT_BUSY', 'Try again later'),
   })
   const reports: RequestHandler = async (req, res) => {
-    if (!accounts?.reports || config.environment === 'production') return unavailable(res)
+    if (!accounts?.reports || (config.environment === 'production' && !pilot)) return unavailable(res)
     const principal = principalOf(req)
     if (!principal) return unauthorized(res)
     try {
@@ -132,7 +133,7 @@ export function createAccountRouter(
   })
   let reviewing = false
   const handleReview = (interview: boolean): RequestHandler => async (req, res) => {
-    if (!accounts || config.environment === 'production') return unavailable(res)
+    if (!accounts || (config.environment === 'production' && !pilot)) return unavailable(res)
     const principal = principalOf(req)
     if (!principal) return unauthorized(res)
     const parsed = interview ? answerInput.safeParse(req.body) : reviewInput.safeParse(req.body)

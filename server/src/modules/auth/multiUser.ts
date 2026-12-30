@@ -16,6 +16,7 @@ export async function createMultiUserServices(
   settings: Readonly<Record<string, string | undefined>>,
   onFailure: () => void,
   transport?: (url: string, init: RequestInit) => Promise<Response>,
+  allows?: (email: string) => boolean,
 ) {
   const db = users.db.db
   if (!db) throw new Error('Account database unavailable')
@@ -28,7 +29,7 @@ export async function createMultiUserServices(
     pending++
     void deliver(email, token).catch(() => onFailure()).finally(() => { pending-- })
   }, onFailure, multiUser)
-  const activation = createActivationHandler(users, list, multiUser)
+  const activation = createActivationHandler(users, list, multiUser, allows)
   const accounts = await createAccountService(users, multiUser, list)
   return { enrollment, activation, accounts: { ...accounts, reports: createReports(db) } }
 }

@@ -21,6 +21,7 @@ export type AppOptions = Readonly<{
   enrollment?: EnrollmentHandler
   activation?: ActivationHandler
   accounts?: AccountService
+  pilotDirectory?: string
 }>
 
 export function createApp(options?: AppOptions): Express {
@@ -36,6 +37,17 @@ export function createApp(options?: AppOptions): Express {
         },
   )
 
+  if (options?.pilotDirectory) {
+    // Only for the hosted service directly behind Render's HTTPS proxy.
+    app.set('trust proxy', 1)
+    app.use((req, res, next) => {
+      if (!req.secure || req.get('host') !== new URL(corsOrigin).host) {
+        res.status(400).end()
+        return
+      }
+      next()
+    })
+  }
   app.use(requestLogger)
   app.use(helmet())
   app.use(cors({
@@ -53,13 +65,22 @@ export function createApp(options?: AppOptions): Express {
   app.use(express.json({ limit: '1mb' }))
   if (options) {
     app.use('/api/auth', createAccountRouter(
-      options.authConfig, options.sessionStore, corsOrigin, options.accounts,
+      options.authConfig, options.sessionStore, corsOrigin, options.accounts, Boolean(options.pilotDirectory),
     ))
     app.use('/api/auth', createEnrollmentRouter(
       options.authConfig, options.sessionStore, corsOrigin, options.enrollment, options.activation,
     ))
   }
   app.use('/api', apiRouter)
+  const directory = options?.pilotDirectory
+  if (directory) {
+    app.get(['/', '/login', '/register', '/verify-email', '/dashboard', '/terms', '/privacy'],
+      (_req, res) => {
+        res.set('Cache-Control', 'no-store')
+        res.sendFile('index.html', { root: directory })
+      })
+    app.use(express.static(directory, { index: false, redirect: false, dotfiles: 'ignore' }))
+  }
   app.use(notFoundHandler)
   app.use(errorHandler)
 

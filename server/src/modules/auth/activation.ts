@@ -16,6 +16,7 @@ export function createActivationHandler(
   users: Model<UserSchemaFields>,
   blocklist: PasswordBlocklist,
   allowedRecipient: string | typeof multiUser,
+  allows?: (email: string) => boolean,
 ): ActivationHandler {
   const db = users.db.db
   if (!db || !allowedRecipient) throw new Error('Activation unavailable')
@@ -30,7 +31,7 @@ export function createActivationHandler(
       const target = allowedRecipient === multiUser
         ? await findVerificationTarget(db, digest)
         : { userId: await findVerificationOwner(db, token), emailNormalized: allowedRecipient }
-      if (!target?.userId) return 'invalid'
+      if (!target?.userId || (allows && !allows(target.emailNormalized))) return 'invalid'
       const { userId, emailNormalized } = target
       const filter = {
         _id: userId, status: 'pending' as const, authVersion: 0,

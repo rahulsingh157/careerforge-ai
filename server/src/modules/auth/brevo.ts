@@ -1,3 +1,4 @@
+import { pilotOrigin } from './pilot.js'
 import { verificationDigest } from './emailVerification.js'
 import { normalizeEmail } from '../users/user.normalization.js'
 import type { VerificationDelivery } from './enrollment.js'
@@ -42,7 +43,10 @@ export function createBrevo(settings: Settings, transport: Transport = fetch) {
 
   // This factory is for the full app only. Never direct tokens to a request-provided host.
   function verificationDelivery(origin: string): VerificationDelivery {
-    if (origin !== 'https://careerforge-rahul.netlify.app') {
+    const expected = settings.NODE_ENV === 'production'
+      ? pilotOrigin(settings)
+      : 'https://careerforge-rahul.netlify.app'
+    if (origin !== expected) {
       throw new Error('Invalid verification origin')
     }
     return async (email, token) => {
