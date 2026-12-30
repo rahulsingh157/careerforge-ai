@@ -11,32 +11,32 @@ import type { ComingSoonFeature, ContentSection } from '../types/content'
 export const features: ComingSoonFeature[] = [
   {
     title: 'Resume Analyzer',
-    description: 'A planned way to review resume structure, clarity, and role-relevant details.',
+    description: 'Import a text-based PDF or paste resume text. PDF extraction runs in your browser.',
     icon: FileCheck2,
   },
   {
-    title: 'Resume-to-Job Compatibility',
-    description: 'A planned comparison to help connect a resume with a specific job description.',
+    title: 'Keyword Coverage',
+    description: 'See which recognized skills appear in both texts and how the coverage percentage is calculated.',
     icon: ScanSearch,
   },
   {
     title: 'Mock Interview',
-    description: 'A planned space to practice interview questions and organize your preparation.',
+    description: 'Answer three questions about your experience and get feedback on each response.',
     icon: MessageSquareText,
   },
   {
-    title: 'Application Tracker',
-    description: 'A planned way to keep job applications and next steps organized in one place.',
+    title: 'Saved Reports',
+    description: 'Save up to 20 skill plans, AI reviews and interview notes in your account.',
     icon: ListChecks,
   },
   {
-    title: 'Resume Builder',
-    description: 'A planned guided editor for turning experience into clear, focused resume content.',
+    title: 'AI Resume Review',
+    description: 'With your permission, Gemini reviews both texts and suggests a resume bullet you can check against your experience.',
     icon: FileText,
   },
   {
     title: 'Skill Gap Analyzer',
-    description: 'A planned view of skills to develop for the roles you want to pursue.',
+    description: 'Find missing keywords and use the action plan to decide what to practice or explain more clearly.',
     icon: BriefcaseBusiness,
   },
 ]
@@ -44,15 +44,15 @@ export const features: ComingSoonFeature[] = [
 export const preparationSteps: ContentSection[] = [
   {
     title: 'Start with your resume',
-    description: 'Bring the experience and strengths you already have into focus.',
+    description: 'Paste the job description and your resume, or import a text-based PDF.',
   },
   {
-    title: 'Understand your readiness',
-    description: 'See a clearer picture of how your preparation aligns with your career goals.',
+    title: 'Compare skills',
+    description: 'Review the matches and gaps. Add a missing skill only when you can back it up with experience.',
   },
   {
-    title: 'Improve with intention',
-    description: 'Choose practical next steps and keep your preparation moving forward.',
+    title: 'Practice your answer',
+    description: 'Use the interview question from your AI review, then save feedback to revisit later.',
   },
 ]
 
@@ -81,28 +81,28 @@ export const benefits: ContentSection[] = [
 
 export const faqs: ContentSection[] = [
   {
-    title: 'Is CareerForge AI available yet?',
+    title: 'How do I access the workspace?',
     description:
-      'Not yet. CareerForge AI is in development, and the features described on this page are planned rather than available. Sign-up and login are placeholders for now.',
+      'The workspace is live by invitation. Register with your invited email, follow the verification link and choose a password. Returning users can sign in directly.',
   },
   {
-    title: 'Who is CareerForge AI being built for?',
+    title: 'Who is CareerForge AI for?',
     description:
-      'It is being designed for students and job seekers who want more structure as they prepare for career opportunities.',
+      'Students and job seekers can use it to compare a resume with a role and practice explaining their work.',
   },
   {
-    title: 'Can I upload a resume today?',
+    title: 'Can I import a PDF resume?',
     description:
-      'No. Resume upload and analysis are not implemented. This page is an introduction to the planned product, not an operating resume service.',
+      'Yes. Import a text-based PDF up to 5 MB and 10 pages, or paste your resume. The PDF stays in your browser.',
   },
   {
     title: 'Does CareerForge AI provide an ATS score?',
     description:
-      'No ATS scoring is available. If an estimate is introduced in the future, it should be clearly identified as an estimate rather than a hiring outcome.',
+      'No. Keyword coverage counts the recognized job skills mentioned in your resume. It cannot predict how an employer will evaluate your application.',
   },
   {
-    title: 'When will the planned tools launch?',
+    title: 'What information goes to Gemini?',
     description:
-      'A launch date has not been announced. The site will be updated when availability details are confirmed.',
+      'After you confirm, an AI review sends your resume text and job description to Gemini. Interview feedback sends the round, question and answer. Use synthetic or fully anonymized examples only.',
   },
 ]

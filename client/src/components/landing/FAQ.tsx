@@ -10,7 +10,7 @@ export function FAQ() {
           id="faq-title"
           eyebrow="Good to know"
           title="Questions, answered honestly."
-          description="A few details about what is and is not available today."
+          description="Learn how access, PDF import and AI feedback work."
         />
         <div className="faq-list">
           {faqs.map(({ title, description }) => (

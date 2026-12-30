@@ -13,7 +13,7 @@ export function SiteFooter() {
           <div>
             <Brand />
             <p className="footer-brand-copy">
-              A career preparation platform in development for students and job seekers.
+              Resume analysis and interview practice for students and job seekers.
             </p>
           </div>
           <nav className="footer-links" aria-label="Footer navigation">
@@ -28,7 +28,7 @@ export function SiteFooter() {
         </div>
         <div className="footer-bottom">
           <p>© {currentYear} CareerForge AI</p>
-          <p>In development · Features are not available yet</p>
+          <p>Workspace access by invitation</p>
         </div>
       </Container>
     </footer>

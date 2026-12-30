@@ -11,8 +11,7 @@ export function FinalCTA() {
             <p className="eyebrow">Your next step starts with a plan</p>
             <h2 id="final-cta-title">Build your career. Powered by intelligence.</h2>
             <p>
-              CareerForge AI is in development. Explore the product direction and check back as
-              progress is made.
+              Have an invitation? Register with your invited email to compare skills, practice interviews and save your reports.
             </p>
           </div>
           <ButtonLink to="/register" size="large">

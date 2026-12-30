@@ -10,7 +10,7 @@ export function HowItWorks() {
           id="how-it-works-title"
           eyebrow="A thoughtful process"
           title="A clearer path from resume to readiness."
-          description="The intended experience is simple by design. Each step is planned, not functional yet."
+          description="Choose a role, check your resume and practice explaining a project."
         />
         <ol className="steps">
           {preparationSteps.map(({ title, description }) => (
@@ -18,7 +18,7 @@ export function HowItWorks() {
               <span className="step-number" aria-hidden="true" />
               <h3>{title}</h3>
               <p>{description}</p>
-              <span className="step-status">Planned · Coming soon</span>
+              <span className="step-status">In the workspace</span>
             </li>
           ))}
         </ol>

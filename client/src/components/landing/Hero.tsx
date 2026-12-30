@@ -21,7 +21,7 @@ function DashboardPreview() {
           <span />
           <span />
         </div>
-        <span className="preview-kicker">Illustrative preview · not a working product</span>
+        <span className="preview-kicker">Sample workspace</span>
       </div>
       <div className="preview-shell">
         <div className="preview-rail" aria-hidden="true">
@@ -41,7 +41,7 @@ function DashboardPreview() {
               <h2>Your career overview</h2>
             </div>
           </div>
-          <p className="preview-message">A planned view of your preparation.</p>
+          <p className="preview-message">An example plan for a frontend role.</p>
           <div className="preview-grid">
             <article className="preview-card preview-card--wide">
               <div className="preview-card-heading">
@@ -84,8 +84,7 @@ export function Hero() {
             Get job-ready with a <span>clearer</span> career plan.
           </h1>
           <p className="hero-description">
-            CareerForge AI is being built to help students and job seekers prepare for their next
-            opportunity with more focus and confidence.
+            Compare your resume with a job posting, see which skills are missing and practice answering questions about your projects.
           </p>
           <div className="hero-actions">
             <ButtonLink to="/register" size="large">
@@ -96,7 +95,7 @@ export function Hero() {
             </ButtonLink>
           </div>
           <p className="hero-note">
-            <Check aria-hidden="true" /> In development. Sign-up is not available yet.
+            <Check aria-hidden="true" /> Registration is by invitation. Use your invited email address.
           </p>
         </div>
         <motion.div

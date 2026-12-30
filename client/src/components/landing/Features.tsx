@@ -8,11 +8,11 @@ export function Features() {
       <Container>
         <SectionHeading
           id="features-title"
-          eyebrow="Planned capabilities"
+          eyebrow="Workspace tools"
           title="Practical tools for each step forward."
-          description="These areas describe the product we are working toward. None of the tools are available yet."
+          description="Start with a local keyword check. Choose an AI review or an interview round when you want more feedback."
         />
-        <div className="feature-list" aria-label="Planned features">
+        <div className="feature-list" aria-label="Workspace features">
           {features.map(({ title, description, icon: Icon }) => (
             <article className="feature-item" key={title}>
               <span className="feature-icon">
@@ -20,7 +20,7 @@ export function Features() {
               </span>
               <h3>{title}</h3>
               <p>{description}</p>
-              <span className="coming-soon">Coming soon</span>
+              <span className="coming-soon">Available</span>
             </article>
           ))}
         </div>
